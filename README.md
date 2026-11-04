@@ -4,8 +4,8 @@ I wanted to create something that was substantially easier than reading terminal
 AI Usage: All the backend code is mine, but because I literally despise JavaScript (and TypeScript) with a passion, I had Claude work on the UI. Consequentially, there may be some UI bugs I'm not aware of, but I've been using this exact site extensively throughout my playthrough, and haven't found any 
 _glaring_ issues yet. 
 
-It is normal to have security concerns when LLMs and JavaScript are involved (especially Node); I am using Pyodide to host the site, which runs WebAssembly inside a browser sandbox. Basically, I can't do shit to your files, and I don't store anything using local or session storage.
-The biggest concern would be a package itself being compromised, but given Node being Node, I can't really do shit about that either. 
+It is normal to have security concerns when LLMs and JavaScript are involved; I am using Pyodide run the code for the site, which runs WebAssembly inside a browser sandbox. Basically, I can't do shit to your files, and I don't store anything using local or session storage.
+The biggest concern would be a package itself being compromised, but I've added an SRI hash to try to minimize this possibility. 
 
 
 Some things to note:
