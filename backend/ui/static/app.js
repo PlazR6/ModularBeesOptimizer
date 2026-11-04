@@ -1,0 +1,264 @@
+"use strict";
+
+// callApi(path, params) comes from api.js (local server or in-browser Python).
+
+// region Helpers
+const $ = (selector) => document.querySelector(selector);
+
+const format = (value, decimals = 2) =>
+  Number(value).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+
+const escapeHtml = (text) =>
+  String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const labelFor = (name) => name.replace(/_/g, " ");
+
+function formValues(form) {
+  return Object.fromEntries(new FormData(form).entries());
+}
+
+function debounced(action, delayMs = 150) {
+  let timer;
+  return () => { clearTimeout(timer); timer = setTimeout(action, delayMs); };
+}
+
+function showError(elementId, message) {
+  const element = $(elementId);
+  element.hidden = !message;
+  element.textContent = message || "";
+}
+// endregion Helpers
+
+// region Tabs
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach((panel) => panel.classList.toggle("active", panel.id === name));
+  if (name === "dataset") loadDataset();
+}
+
+document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => showTab(tab.dataset.tab)));
+// endregion Tabs
+
+// region Calculator
+function statCard(label, value, sub = "") {
+  return `<div class="stat"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+}
+
+function renderStats(data) {
+  const { build } = data;
+  const perMinute = data.electrodes_per_second * 60;
+  const perHour = data.electrodes_per_second * 3600;
+  return `<div class="stats">
+    ${statCard("Output (bps), all multiblocks", format(data.bps_total), `${format(data.bps_per_multiblock)} per multiblock`)}
+    ${statCard("Bees", format(data.bees_total, 0), `${format(data.bees_per_multiblock, 0)} per multiblock`)}
+    ${statCard("Electrode lifetime", `${format(data.electrode_lifetime_seconds)} s`, "one electrode")}
+    ${statCard("Electrodes / sec", format(data.electrodes_per_second), `${format(perMinute)} / min · ${format(perHour, 0)} / hour`)}
+    ${statCard("Blocks per multiblock", build.total_blocks, `${build.aviaries} aviaries · ${build.overclockers} overclockers · ${build.treaters} treaters`)}
+  </div>`;
+}
+
+function renderMaterials(data) {
+  const roundUp = $("#round-up").checked;
+  const show = (amount) => (roundUp ? format(Math.ceil(amount), 0) : format(amount));
+  const rows = data.materials.map((m) => `<tr>
+    <td>${labelFor(m.material)}</td>
+    <td>${show(m.per_second)}</td><td>${show(m.per_second * 60)}</td><td>${show(m.per_second * 3600)}</td></tr>`);
+  return `<h2>Materials to keep electrodes replaced</h2>
+    <table><tr><th>Material</th><th>Per second</th><th>Per minute</th><th>Per hour</th></tr>${rows.join("")}</table>`;
+}
+
+function renderBeesNeeded(data) {
+  const rows = data.bees_needed.map((r) => `<tr>
+    <td>${labelFor(r.material)}</td><td>${format(r.needed_per_second)}</td><td>${format(r.items_per_comb_block)}</td>
+    <td>${format(r.build_items_per_second)}</td><td>${format(r.builds)}</td><td>${format(r.bees)}</td><td>${format(r.bees_rounded, 0)}</td></tr>`);
+  return `<h2>Bees needed to supply those materials</h2>
+    <p class="hint">Assumes supply builds configured like this one, each dedicated to one material's bee.</p>
+    <table><tr><th>Material</th><th>Needed / sec</th><th>Items / comb block</th><th>Build items / sec</th><th>Builds</th><th>Bees</th><th>Bees (rounded)</th></tr>${rows.join("")}</table>`;
+}
+
+function renderTreatComparison(data) {
+  const best = Math.max(...data.treat_comparison.map((r) => r.bps));
+  const rows = data.treat_comparison.map((r) => `<tr class="${r.treat === data.build.treat ? "selected" : ""}">
+    <td>${escapeHtml(r.treat)}</td><td>+${format(r.boost * 100, 0)}%</td>
+    <td>${format(r.bps)}<span class="bar" style="width:${(r.bps / best) * 120}px"></span></td></tr>`);
+  return `<h2>Same split with every treat (per multiblock)</h2>
+    <table><tr><th>Treat</th><th>Boost per treater</th><th>Output (bps)</th></tr>${rows.join("")}</table>`;
+}
+
+let latestBuild = null;
+
+function renderBuild() {
+  if (!latestBuild) return;
+  $("#build-results").innerHTML =
+    renderStats(latestBuild) + renderMaterials(latestBuild) + renderBeesNeeded(latestBuild) + renderTreatComparison(latestBuild);
+}
+
+async function refreshBuild() {
+  try {
+    latestBuild = await callApi("/api/build", formValues($("#build-form")));
+    showError("#build-error", "");
+    renderBuild();
+  } catch (error) {
+    showError("#build-error", error.message);
+  }
+}
+
+const refreshBuildSoon = debounced(refreshBuild);
+$("#build-form").addEventListener("input", refreshBuildSoon);
+$("#build-form").addEventListener("submit", (event) => event.preventDefault());
+$("#round-up").addEventListener("change", renderBuild);
+
+function loadBuildIntoCalculator({ aviaries, overclockers, treaters, treat }) {
+  const form = $("#build-form");
+  Object.assign(form.elements.aviaries, { value: aviaries });
+  Object.assign(form.elements.overclockers, { value: overclockers });
+  Object.assign(form.elements.treaters, { value: treaters });
+  form.elements.treat.value = treat;
+  showTab("calculator");
+  refreshBuild();
+}
+// endregion Calculator
+
+// region Optimizer
+const OPTIMIZER_COLUMNS = [
+  { key: "aviaries", label: "Aviaries" },
+  { key: "overclockers", label: "Overclockers" },
+  { key: "treaters", label: "Treaters" },
+  { key: "bps", label: "Output (bps)" },
+  { key: "electrodes_per_second", label: "Electrodes / sec" },
+];
+const optimizerSort = { column: "bps", descending: true };
+
+function optimizerHeader() {
+  const sortable = OPTIMIZER_COLUMNS.map(({ key, label }) => {
+    const arrow = key === optimizerSort.column ? (optimizerSort.descending ? " ▼" : " ▲") : "";
+    return `<th class="sortable" data-column="${key}">${label}${arrow}</th>`;
+  });
+  return `<tr><th>#</th><th>Treat</th>${sortable.join("")}</tr>`;
+}
+
+async function refreshOptimizer() {
+  try {
+    const params = { ...formValues($("#optimizer-form")), sort_by: optimizerSort.column, order: optimizerSort.descending ? "desc" : "asc" };
+    const data = await callApi("/api/optimize", params);
+    showError("#optimizer-error", "");
+    const rows = data.rows.map((r, index) => `<tr class="clickable" data-row="${index}">
+      <td>${index + 1}</td><td>${escapeHtml(r.treat)}</td><td>${r.aviaries}</td><td>${r.overclockers}</td>
+      <td>${r.treaters}</td><td>${format(r.bps)}</td><td>${format(r.electrodes_per_second)}</td></tr>`);
+    $("#optimizer-results").innerHTML = `<p class="hint">${data.matching} matching builds; showing the first ${data.rows.length}. Click a column header to sort, or a row to open it in the calculator.</p>
+      <table>${optimizerHeader()}${rows.join("")}</table>`;
+    $("#optimizer-results").querySelectorAll("tr.clickable").forEach((row) =>
+      row.addEventListener("click", () => loadBuildIntoCalculator(data.rows[row.dataset.row])));
+    $("#optimizer-results").querySelectorAll("th.sortable").forEach((th) =>
+      th.addEventListener("click", () => {
+        optimizerSort.descending = th.dataset.column === optimizerSort.column ? !optimizerSort.descending : true;
+        optimizerSort.column = th.dataset.column;
+        refreshOptimizer();
+      }));
+  } catch (error) {
+    showError("#optimizer-error", error.message);
+  }
+}
+
+const refreshOptimizerSoon = debounced(refreshOptimizer, 300);
+$("#optimizer-form").addEventListener("input", refreshOptimizerSoon);
+$("#optimizer-form").addEventListener("submit", (event) => event.preventDefault());
+// endregion Optimizer
+
+// region Bee Output
+const knownBees = new Set();
+
+function renderBeeProduction(data) {
+  const rows = data.outputs.map((o) => `<tr>
+    <td>${escapeHtml(o.material)}</td><td>${format(o.chance * 100, 0)}%</td>
+    <td>${o.amount_min === o.amount_max ? o.amount_min : `${o.amount_min}–${o.amount_max}`}</td>
+    <td>${format(o.items_per_comb_block)}</td>
+    <td>${format(o.per_second, 3)}</td><td>${format(o.per_second * 60, 3)}</td><td>${format(o.per_second * 3600, 2)}</td></tr>`);
+  return `<div class="stats">
+      ${statCard("Comb blocks / sec", format(data.comb_blocks_per_second, 3), `${format(data.comb_blocks_per_second * 60)} / min`)}
+      ${statCard("Aviaries", format(data.aviaries, 2), `${format(data.bee_count, 0)} bees`)}
+    </div>
+    <h2>Expected items from ${escapeHtml(data.bee)}</h2>
+    <table><tr><th>Item</th><th>Chance</th><th>Amount</th><th>Items / comb block</th><th>Per second</th><th>Per minute</th><th>Per hour</th></tr>${rows.join("")}</table>`;
+}
+
+async function refreshBeeOutput() {
+  const values = formValues($("#bee-output-form"));
+  if (!values.bee) {
+    showError("#bee-output-error", "");
+    $("#bee-output-results").innerHTML = '<p class="hint">Pick a bee to see its output.</p>';
+    return;
+  }
+  if (!knownBees.has(values.bee)) {
+    showError("#bee-output-error", "");
+    $("#bee-output-results").innerHTML = '<p class="hint">No bee matches that name yet; choose one from the list.</p>';
+    return;
+  }
+  try {
+    const data = await callApi("/api/bee-production", values);
+    showError("#bee-output-error", "");
+    $("#bee-output-results").innerHTML = renderBeeProduction(data);
+  } catch (error) {
+    showError("#bee-output-error", error.message);
+  }
+}
+
+const refreshBeeOutputSoon = debounced(refreshBeeOutput, 200);
+$("#bee-output-form").addEventListener("input", refreshBeeOutputSoon);
+$("#bee-output-form").addEventListener("submit", (event) => event.preventDefault());
+// endregion Bee Output
+
+// region Dataset
+let dataset = null;
+let sortColumn = null;
+let sortDescending = true;
+
+async function loadDataset() {
+  if (dataset) return;
+  dataset = await callApi("/api/table");
+  renderDataset();
+}
+
+function renderDataset() {
+  const { overclockers, treaters } = formValues($("#dataset-form"));
+  let rows = dataset.rows.filter((row) =>
+    (overclockers === "" || row.overclockers === Number(overclockers)) &&
+    (treaters === "" || row.treaters === Number(treaters)));
+  if (sortColumn) {
+    const direction = sortDescending ? -1 : 1;
+    rows = [...rows].sort((a, b) => (a[sortColumn] - b[sortColumn]) * direction);
+  }
+  const header = dataset.columns.map((c) => `<th class="sortable" data-column="${escapeHtml(c)}">${escapeHtml(c)}${c === sortColumn ? (sortDescending ? " ▼" : " ▲") : ""}</th>`);
+  const body = rows.map((row) => `<tr>${dataset.columns.map((c) => `<td>${format(row[c], Number.isInteger(row[c]) ? 0 : 2)}</td>`).join("")}</tr>`);
+  $("#dataset-results").innerHTML = `<table><tr>${header.join("")}</tr>${body.join("")}</table>`;
+  $("#dataset-results").querySelectorAll("th.sortable").forEach((th) =>
+    th.addEventListener("click", () => {
+      sortDescending = th.dataset.column === sortColumn ? !sortDescending : true;
+      sortColumn = th.dataset.column;
+      renderDataset();
+    }));
+}
+
+$("#dataset-form").addEventListener("input", () => dataset && renderDataset());
+$("#dataset-form").addEventListener("submit", (event) => event.preventDefault());
+// endregion Dataset
+
+// region Startup
+async function start() {
+  const meta = await callApi("/api/meta");
+  $("#build-form").elements.treat.innerHTML = meta.treats
+    .map((t) => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)} (+${format(t.boost * 100, 0)}%)</option>`).join("");
+  $("#build-form").elements.treat.value = "soul treat";
+  const treatOptions = meta.treats.map((t) => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`).join("");
+  $("#optimizer-form").elements.treat.insertAdjacentHTML("beforeend", treatOptions);
+  $("#bee-output-form").elements.treat.innerHTML = $("#build-form").elements.treat.innerHTML;
+  $("#bee-output-form").elements.treat.value = "none";
+  const { bees } = await callApi("/api/bees");
+  bees.forEach((bee) => knownBees.add(bee));
+  $("#bee-list").innerHTML = bees.map((bee) => `<option value="${escapeHtml(bee)}"></option>`).join("");
+  refreshBeeOutput();
+  refreshBuild();
+  refreshOptimizer();
+}
+start();
+// endregion Startup

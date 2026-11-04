@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modular Bees Calculator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Modular Bees Calculator</h1>
+    <nav>
+      <button class="tab active" data-tab="calculator">Calculator</button>
+      <button class="tab" data-tab="optimizer">Optimizer</button>
+      <button class="tab" data-tab="bee-output">Bee Output</button>
+      <button class="tab" data-tab="dataset">Dataset</button>
+    </nav>
+  </header>
+
+  <p id="status" class="hint" hidden></p>
+
+  <main>
+    <!-- Calculator -->
+    <section id="calculator" class="panel active">
+      <form id="build-form" class="inputs">
+        <label>Aviaries <input type="number" name="aviaries" min="1" value="8"></label>
+        <label>Overclockers <input type="number" name="overclockers" min="0" value="8"></label>
+        <label>Treaters <input type="number" name="treaters" min="0" value="8"></label>
+        <label>Treat <select name="treat"></select></label>
+        <label>Multiblocks <input type="number" name="multiblocks" min="1" value="1"></label>
+        <label class="check"><input type="checkbox" id="round-up"> Round items up</label>
+      </form>
+      <p id="build-error" class="error" hidden></p>
+      <div id="build-results"></div>
+    </section>
+
+    <!-- Optimizer -->
+    <section id="optimizer" class="panel">
+      <form id="optimizer-form" class="inputs">
+        <label>Total blocks <input type="number" name="total_blocks" min="1" value="24"></label>
+        <label>Min aviaries <input type="number" name="min_aviaries" min="1" value="1"></label>
+        <label>Max overclockers <input type="number" name="max_overclockers" min="0" placeholder="no cap"></label>
+        <label>Max treaters <input type="number" name="max_treaters" min="0" placeholder="no cap"></label>
+        <label>Treat <select name="treat"><option value="">Any treat</option></select></label>
+        <label>Max electrodes/sec <input type="number" name="max_electrodes_per_second" min="0" step="any" placeholder="no cap"></label>
+        <label>Rows <input type="number" name="limit" min="1" max="500" value="25"></label>
+      </form>
+      <p id="optimizer-error" class="error" hidden></p>
+      <div id="optimizer-results"></div>
+    </section>
+
+    <!-- Bee Output -->
+    <section id="bee-output" class="panel">
+      <form id="bee-output-form" class="inputs">
+        <label>Bee <input type="text" name="bee" list="bee-list" placeholder="type to search…" autocomplete="off" class="wide"></label>
+        <label>Number of bees <input type="number" name="bees" min="0" step="any" value="100"></label>
+        <label>Overclockers <input type="number" name="overclockers" min="0" value="0"></label>
+        <label>Treaters <input type="number" name="treaters" min="0" value="0"></label>
+        <label>Treat <select name="treat"></select></label>
+        <datalist id="bee-list"></datalist>
+      </form>
+      <p class="hint">Bees fill aviaries (5 each); overclockers and treaters multiply the output. Leave them at 0 for the plain rate.</p>
+      <p id="bee-output-error" class="error" hidden></p>
+      <div id="bee-output-results"></div>
+    </section>
+
+    <!-- Dataset -->
+    <section id="dataset" class="panel">
+      <form id="dataset-form" class="inputs">
+        <label>Overclockers <input type="number" name="overclockers" min="1" placeholder="all"></label>
+        <label>Treaters <input type="number" name="treaters" min="0" placeholder="all"></label>
+      </form>
+      <p class="hint">Click a column header to sort. One row per aviary / overclocker / treater split of 24 blocks, 1 multiblock.</p>
+      <div id="dataset-results" class="scroll"></div>
+    </section>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
