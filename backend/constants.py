@@ -67,4 +67,9 @@ COMB_BEE_FOR_MATERIAL = {
 
 # comb_outputs.csv is per single comb; a comb BLOCK is 4 combs.
 COMBS_PER_BLOCK = 4
+
+# Each stability upgrade adds this many percentage points to every non-guaranteed (chance < 1)
+# comb output. They stack additively, and a centrifuge has 4 upgrade slots.
+STABILITY_CHANCE_BONUS = 0.15
+CENTRIFUGE_UPGRADE_SLOTS = 4
 # endregion Comb Sources

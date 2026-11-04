@@ -11,7 +11,10 @@ from backend.aviary_optimizer import AviaryOptimizer
 from backend.build_model import BuildConfig, electrode_lifetime_seconds
 from backend.build_tables import build_treater_table
 from backend.comb_supply import bee_production, bees_needed, list_bees
-from backend.constants import BEES_PER_AVIARY, MATERIALS_PER_ELECTRODE, TOTAL_BLOCKS, TREAT_BOOSTS
+from backend.constants import (
+    BEES_PER_AVIARY, CENTRIFUGE_UPGRADE_SLOTS, MATERIALS_PER_ELECTRODE, STABILITY_CHANCE_BONUS, TOTAL_BLOCKS,
+    TREAT_BOOSTS,
+)
 
 MAX_OPTIMIZER_ROWS = 500
 DEFAULT_OPTIMIZER_ROWS = 50
@@ -36,8 +39,11 @@ def _number(params, key, kind=int, default=None, minimum=None):
 
 
 # region Build Summary
-def summarize_build(build):
-    """A JSON-ready dict describing `build` (a BuildConfig); figures marked "per multiblock" are for one copy."""
+def summarize_build(build, stability_upgrades=0):
+    """
+    A JSON-ready dict describing `build` (a BuildConfig); figures marked "per multiblock" are for one copy.
+    `stability_upgrades` applies to the supply (bees needed) figures.
+    """
     per_second = build.materials_per_second
     lifetime = electrode_lifetime_seconds(build.aviaries)
     bees_per_multiblock = build.aviaries * BEES_PER_AVIARY
@@ -58,19 +64,35 @@ def summarize_build(build):
         "electrode_lifetime_seconds": lifetime,
         "electrodes_per_second": build.overclockers / lifetime * build.multiblocks,
         "materials": [{"material": name, "per_second": amount} for name, amount in per_second.items()],
-        "bees_needed": _bees_needed_rows(build, per_second),
+        "stability_upgrades": stability_upgrades,
+        "bees_needed": _bees_needed_rows(build, per_second, stability_upgrades),
+        "stability_comparison": _stability_comparison_rows(build, per_second),
         "treat_comparison": _treat_comparison_rows(build),
     }
 
 
-def _bees_needed_rows(build, per_second):
-    table = bees_needed(build, per_second).rename_axis("material").reset_index()
+def _bees_needed_rows(build, per_second, stability_upgrades):
+    table = bees_needed(build, per_second, stability_upgrades).rename_axis("material").reset_index()
     return table.rename(columns={
         "needed/sec": "needed_per_second",
         "per_block": "items_per_comb_block",
         "build items/sec": "build_items_per_second",
         "bees (rounded)": "bees_rounded",
     }).to_dict("records")
+
+
+def _stability_comparison_rows(build, per_second):
+    """Bees needed at every upgrade count (0 to the slot limit): total and per material."""
+    rows = []
+    for upgrades in range(CENTRIFUGE_UPGRADE_SLOTS + 1):
+        table = bees_needed(build, per_second, upgrades)
+        rows.append({
+            "upgrades": upgrades,
+            "bees_total": table["bees"].sum(),
+            "bees_rounded_total": table["bees (rounded)"].sum(),
+            "bees_rounded_by_material": table["bees (rounded)"].to_dict(),
+        })
+    return rows
 
 
 def _treat_comparison_rows(build):
@@ -88,6 +110,8 @@ def meta_payload(params):
         "treats": [{"name": name, "boost": boost} for name, boost in TREAT_BOOSTS.items()],
         "materials": list(MATERIALS_PER_ELECTRODE),
         "default_total_blocks": TOTAL_BLOCKS,
+        "centrifuge_upgrade_slots": CENTRIFUGE_UPGRADE_SLOTS,
+        "stability_bonus_per_upgrade": STABILITY_CHANCE_BONUS,
     }
 
 
@@ -103,7 +127,7 @@ def build_payload(params):
         multiblocks=_number(params, "multiblocks", default=1, minimum=1),
     )
     try:
-        return summarize_build(build)
+        return summarize_build(build, _number(params, "stability_upgrades", default=0, minimum=0))
     except OverflowError:
         raise ValueError("Those numbers are too large to calculate (too many aviaries)") from None
 
@@ -152,6 +176,7 @@ def bee_production_payload(params):
         overclockers=_number(params, "overclockers", default=0, minimum=0),
         treaters=_number(params, "treaters", default=0, minimum=0),
         treat=treat,
+        stability_upgrades=_number(params, "stability_upgrades", default=0, minimum=0),
     )
 
 

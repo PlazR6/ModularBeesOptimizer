@@ -1,8 +1,9 @@
 "use strict";
 
+// API client for GitHub Pages: runs the project's own Python (backend.ui.api) in the browser with Pyodide.
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
-
-// SRI hash for pyodide.js: the browser refuses it if the CDN serves anything else
+// Subresource Integrity for pyodide.js: the browser refuses it if the CDN serves anything else.
+// Update together with PYODIDE_URL: curl -s <url>pyodide.js | openssl dgst -sha384 -binary | openssl base64 -A
 const PYODIDE_SCRIPT_INTEGRITY = "sha384-90so5tCKvl0xs9agU29IMKlAVzhfzFX7QO//YxQkRhJG58bBZrFN+2ZTRB026X5X";
 const PYTHON_FILES_URL = "py/";
 const MANIFEST_URL = "manifest.json";

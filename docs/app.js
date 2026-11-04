@@ -72,8 +72,18 @@ function renderBeesNeeded(data) {
     <td>${labelFor(r.material)}</td><td>${format(r.needed_per_second)}</td><td>${format(r.items_per_comb_block)}</td>
     <td>${format(r.build_items_per_second)}</td><td>${format(r.builds)}</td><td>${format(r.bees)}</td><td>${format(r.bees_rounded, 0)}</td></tr>`);
   return `<h2>Bees needed to supply those materials</h2>
-    <p class="hint">Assumes supply builds configured like this one, each dedicated to one material's bee.</p>
+    <p class="hint">Assumes supply builds configured like this one, each dedicated to one material's bee, with ${data.stability_upgrades} stability upgrade(s).</p>
     <table><tr><th>Material</th><th>Needed / sec</th><th>Items / comb block</th><th>Build items / sec</th><th>Builds</th><th>Bees</th><th>Bees (rounded)</th></tr>${rows.join("")}</table>`;
+}
+
+function renderStabilityComparison(data) {
+  const materials = Object.keys(data.stability_comparison[0].bees_rounded_by_material);
+  const rows = data.stability_comparison.map((r) => `<tr class="${r.upgrades === data.stability_upgrades ? "selected" : ""}">
+    <td>${r.upgrades}</td>${materials.map((m) => `<td>${format(r.bees_rounded_by_material[m], 0)}</td>`).join("")}
+    <td>${format(r.bees_total)}</td><td>${format(r.bees_rounded_total, 0)}</td></tr>`);
+  return `<h2>Bees needed by stability upgrades</h2>
+    <p class="hint">Each upgrade adds 15 percentage points to every non-guaranteed output chance (max 4 per centrifuge).</p>
+    <table><tr><th>Upgrades</th>${materials.map((m) => `<th>${labelFor(m)}</th>`).join("")}<th>Total bees</th><th>Total (rounded per material)</th></tr>${rows.join("")}</table>`;
 }
 
 function renderTreatComparison(data) {
@@ -90,7 +100,8 @@ let latestBuild = null;
 function renderBuild() {
   if (!latestBuild) return;
   $("#build-results").innerHTML =
-    renderStats(latestBuild) + renderMaterials(latestBuild) + renderBeesNeeded(latestBuild) + renderTreatComparison(latestBuild);
+    renderStats(latestBuild) + renderMaterials(latestBuild) + renderBeesNeeded(latestBuild) +
+    renderStabilityComparison(latestBuild) + renderTreatComparison(latestBuild);
 }
 
 async function refreshBuild() {
@@ -253,6 +264,10 @@ async function start() {
   $("#optimizer-form").elements.treat.insertAdjacentHTML("beforeend", treatOptions);
   $("#bee-output-form").elements.treat.innerHTML = $("#build-form").elements.treat.innerHTML;
   $("#bee-output-form").elements.treat.value = "none";
+  const upgradeOptions = Array.from({ length: meta.centrifuge_upgrade_slots + 1 }, (_, count) =>
+    `<option value="${count}">${count}${count ? ` (+${format(count * meta.stability_bonus_per_upgrade * 100, 0)}%)` : ""}</option>`).join("");
+  $("#build-form").elements.stability_upgrades.innerHTML = upgradeOptions;
+  $("#bee-output-form").elements.stability_upgrades.innerHTML = upgradeOptions;
   const { bees } = await callApi("/api/bees");
   bees.forEach((bee) => knownBees.add(bee));
   $("#bee-list").innerHTML = bees.map((bee) => `<option value="${escapeHtml(bee)}"></option>`).join("");
