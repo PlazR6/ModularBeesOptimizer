@@ -22,6 +22,16 @@ function debounced(action, delayMs = 150) {
   return () => { clearTimeout(timer); timer = setTimeout(action, delayMs); };
 }
 
+const MAX_BLOCK_COUNT = 25;
+const OVER_LIMIT_MESSAGE = "nuh uh";
+
+// True if any of the named fields is above the limit, or (with checkSum) if they add up to more than it.
+function exceedsBlockLimit(values, keys, checkSum = false) {
+  const counts = keys.map((key) => Number(values[key]) || 0);
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return counts.some((count) => count > MAX_BLOCK_COUNT) || (checkSum && total > MAX_BLOCK_COUNT);
+}
+
 function showError(elementId, message) {
   const element = $(elementId);
   element.hidden = !message;
@@ -105,8 +115,15 @@ function renderBuild() {
 }
 
 async function refreshBuild() {
+  const values = formValues($("#build-form"));
+  if (exceedsBlockLimit(values, ["aviaries", "overclockers", "treaters"], true)) {
+    latestBuild = null;
+    $("#build-results").innerHTML = "";
+    showError("#build-error", OVER_LIMIT_MESSAGE);
+    return;
+  }
   try {
-    latestBuild = await callApi("/api/build", formValues($("#build-form")));
+    latestBuild = await callApi("/api/build", values);
     showError("#build-error", "");
     renderBuild();
   } catch (error) {
@@ -203,6 +220,11 @@ async function refreshBeeOutput() {
   if (!knownBees.has(values.bee)) {
     showError("#bee-output-error", "");
     $("#bee-output-results").innerHTML = '<p class="hint">No bee matches that name yet; choose one from the list.</p>';
+    return;
+  }
+  if (exceedsBlockLimit(values, ["overclockers", "treaters"])) {
+    $("#bee-output-results").innerHTML = "";
+    showError("#bee-output-error", OVER_LIMIT_MESSAGE);
     return;
   }
   try {
