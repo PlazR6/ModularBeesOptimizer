@@ -2,6 +2,9 @@
 
 // API client for GitHub Pages: runs the project's own Python (backend.ui.api) in the browser with Pyodide.
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+// Subresource Integrity for pyodide.js: the browser refuses it if the CDN serves anything else.
+// Update together with PYODIDE_URL: curl -s <url>pyodide.js | openssl dgst -sha384 -binary | openssl base64 -A
+const PYODIDE_SCRIPT_INTEGRITY = "sha384-90so5tCKvl0xs9agU29IMKlAVzhfzFX7QO//YxQkRhJG58bBZrFN+2ZTRB026X5X";
 const PYTHON_FILES_URL = "py/";
 const MANIFEST_URL = "manifest.json";
 const PYTHON_ROOT = "/home/pyodide/";   // where the package is written inside Pyodide (absolute: mkdirTree needs it)
@@ -16,8 +19,10 @@ function loadPyodideScript() {
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = `${PYODIDE_URL}pyodide.js`;
+    script.integrity = PYODIDE_SCRIPT_INTEGRITY;
+    script.crossOrigin = "anonymous";
     script.onload = resolve;
-    script.onerror = () => reject(new Error("Could not download Pyodide (are you offline?)"));
+    script.onerror = () => reject(new Error("Could not load Pyodide (offline, or the file failed its integrity check)"));
     document.head.appendChild(script);
   });
 }
