@@ -7,15 +7,17 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>Modular Bees Calculator</h1>
-    <nav>
-      <button class="tab active" data-tab="calculator">Calculator</button>
-      <button class="tab" data-tab="optimizer">Optimizer</button>
-      <button class="tab" data-tab="bee-output">Bee Output</button>
-      <button class="tab" data-tab="centrifuge">Centrifuge</button>
-      <button class="tab" data-tab="dataset">Dataset</button>
-    </nav>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>Modular Bees</h1>
+      <nav class="tabs" aria-label="Sections">
+        <button class="tab active" data-tab="calculator">Calculator</button>
+        <button class="tab" data-tab="optimizer">Optimizer</button>
+        <button class="tab" data-tab="bee-output">Bee Output</button>
+        <button class="tab" data-tab="centrifuge">Centrifuge</button>
+        <button class="tab" data-tab="dataset">Dataset</button>
+      </nav>
+    </div>
   </header>
 
   <p id="status" class="hint" hidden></p>
@@ -23,85 +25,153 @@
   <main>
     <!-- Calculator -->
     <section id="calculator" class="panel active">
-      <form id="build-form" class="inputs">
-        <label>Aviaries <input type="number" name="aviaries" min="1" value="8"></label>
-        <label>Overclockers <input type="number" name="overclockers" min="0" value="8"></label>
-        <label>Treaters <input type="number" name="treaters" min="0" value="8"></label>
-        <label>Treat <select name="treat"></select></label>
-        <label>Multiblocks <input type="number" name="multiblocks" min="1" value="1"></label>
-        <label>Stability upgrades <select name="stability_upgrades"></select></label>
-        <label>Honey jelly from <select name="honey_jelly_route"></select></label>
-        <label class="check"><input type="checkbox" id="round-up"> Round items up</label>
-      </form>
-      <p id="build-error" class="error" hidden></p>
-      <div id="build-results"></div>
+      <div class="workspace">
+        <form id="build-form" class="controls">
+          <fieldset class="group">
+            <legend>Build layout</legend>
+            <div class="fields">
+              <label>Aviaries <input type="number" name="aviaries" min="1" value="8"></label>
+              <label>Overclockers <input type="number" name="overclockers" min="0" value="8"></label>
+              <label>Treaters <input type="number" name="treaters" min="0" value="8"></label>
+              <label>Multiblocks <input type="number" name="multiblocks" min="1" value="1"></label>
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Treat</legend>
+            <div class="fields">
+              <label>Treat <select name="treat"></select></label>
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Supply</legend>
+            <div class="fields">
+              <label>Stability upgrades <select name="stability_upgrades"></select></label>
+              <label>Honey jelly from <select name="honey_jelly_route"></select></label>
+            </div>
+          </fieldset>
+          <fieldset class="group compact">
+            <legend>Display</legend>
+            <label class="check"><input type="checkbox" id="round-up"> Round items up</label>
+          </fieldset>
+        </form>
+        <div class="results">
+          <p id="build-error" class="error" hidden></p>
+          <div id="build-results"></div>
+        </div>
+      </div>
     </section>
 
     <!-- Optimizer -->
     <section id="optimizer" class="panel">
-      <form id="optimizer-form" class="inputs">
-        <label>Total blocks <input type="number" name="total_blocks" min="1" value="24"></label>
-        <label>Min aviaries <input type="number" name="min_aviaries" min="1" value="1"></label>
-        <label>Max overclockers <input type="number" name="max_overclockers" min="0" placeholder="no cap"></label>
-        <label>Max treaters <input type="number" name="max_treaters" min="0" placeholder="no cap"></label>
-        <label>Treat <select name="treat"><option value="">Any treat</option></select></label>
-        <label>Max electrodes/sec <input type="number" name="max_electrodes_per_second" min="0" step="any" placeholder="no cap"></label>
-        <label>Rows <input type="number" name="limit" min="1" max="500" value="25"></label>
-      </form>
-      <p id="optimizer-error" class="error" hidden></p>
-      <div id="optimizer-results"></div>
+      <div class="workspace">
+        <form id="optimizer-form" class="controls">
+          <fieldset class="group">
+            <legend>Size</legend>
+            <div class="fields">
+              <label>Total blocks <input type="number" name="total_blocks" min="1" value="24"></label>
+              <label>Min aviaries <input type="number" name="min_aviaries" min="1" value="1"></label>
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Limits</legend>
+            <div class="fields">
+              <label>Max overclockers <input type="number" name="max_overclockers" min="0" placeholder="no cap"></label>
+              <label>Max treaters <input type="number" name="max_treaters" min="0" placeholder="no cap"></label>
+              <label>Max electrodes/sec <input type="number" name="max_electrodes_per_second" min="0" step="any" placeholder="no cap"></label>
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Results</legend>
+            <div class="fields">
+              <label>Treat <select name="treat"><option value="">Any treat</option></select></label>
+              <label>Rows <input type="number" name="limit" min="1" max="500" value="25"></label>
+            </div>
+          </fieldset>
+        </form>
+        <div class="results">
+          <p id="optimizer-error" class="error" hidden></p>
+          <div id="optimizer-results"></div>
+        </div>
+      </div>
     </section>
 
     <!-- Bee Output -->
     <section id="bee-output" class="panel">
-      <form id="bee-output-form" class="inputs">
-        <label>Bee <input type="text" name="bee" list="bee-list" placeholder="type to search…" autocomplete="off" class="wide"></label>
-        <label>Number of bees <input type="number" name="bees" min="0" step="any" value="100"></label>
-        <label>Overclockers <input type="number" name="overclockers" min="0" value="0"></label>
-        <label>Treaters <input type="number" name="treaters" min="0" value="0"></label>
-        <label>Treat <select name="treat"></select></label>
-        <label>Stability upgrades <select name="stability_upgrades"></select></label>
-        <datalist id="bee-list"></datalist>
-      </form>
-      <p class="hint">Bees fill aviaries (5 each); overclockers and treaters multiply the output. Leave them at 0 for the plain rate.</p>
-      <p id="bee-output-error" class="error" hidden></p>
-      <div id="bee-output-results"></div>
+      <div class="workspace">
+        <form id="bee-output-form" class="controls">
+          <fieldset class="group">
+            <legend>Bees</legend>
+            <div class="fields">
+              <label>Bee <input type="text" name="bee" list="bee-list" placeholder="type to search…" autocomplete="off"></label>
+              <label>Number of bees <input type="number" name="bees" min="0" step="any" value="100"></label>
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Boosts</legend>
+            <div class="fields">
+              <label>Overclockers <input type="number" name="overclockers" min="0" value="0"></label>
+              <label>Treaters <input type="number" name="treaters" min="0" value="0"></label>
+              <label>Treat <select name="treat"></select></label>
+              <label>Stability upgrades <select name="stability_upgrades"></select></label>
+            </div>
+          </fieldset>
+          <p class="note">Bees fill aviaries (5 each); overclockers and treaters multiply the output. Leave them at 0 for the plain rate.</p>
+          <datalist id="bee-list"></datalist>
+        </form>
+        <div class="results">
+          <p id="bee-output-error" class="error" hidden></p>
+          <div id="bee-output-results"></div>
+        </div>
+      </div>
     </section>
 
     <!-- Centrifuge -->
     <section id="centrifuge" class="panel">
-      <form id="centrifuge-form" class="sections">
-        <fieldset class="inputs">
-          <legend>Aviary multiblock</legend>
-          <label>Aviary multiblocks <input type="number" name="aviary_multiblocks" min="1" value="1"></label>
-          <label>Bees per multiblock <input type="number" name="bees" min="0" step="any" value="100"></label>
-          <label>Overclockers <input type="number" name="overclockers" min="0" value="0"></label>
-          <label>Treaters <input type="number" name="treaters" min="0" value="0"></label>
-          <label>Treat <select name="treat"></select></label>
-        </fieldset>
-        <fieldset class="inputs">
-          <legend>Centrifuge multiblock</legend>
-          <label>Comb drops <select name="comb_type">
-            <option value="guaranteed">Guaranteed (3 Speedier + Omega)</option>
-            <option value="probabilistic">Probability-based (3 Stability + Omega)</option>
-          </select></label>
-          <label>Centrifuge multiblocks <input type="number" name="centrifuge_multiblocks" min="1" value="1"></label>
-          <label>Gearboxes <input type="number" name="gearboxes" min="0" max="18" value="8"></label>
-          <label>Overclockers <input type="number" name="centrifuge_overclockers" min="0" max="18" value="10"></label>
-        </fieldset>
-      </form>
-      <p class="hint">Every aviary multiblock holds the bees per multiblock above, so total bees = multiblocks × bees. Each centrifuge is a 22-block multiblock: core, ME import, ME export and heater leave 18 blocks for gearboxes + overclockers (at most 18 combined; unused blocks stay empty). Gearboxes burn wax and boost the batch size; overclockers speed it up.</p>
-      <p id="centrifuge-error" class="error" hidden></p>
-      <div id="centrifuge-results"></div>
+      <div class="workspace">
+        <form id="centrifuge-form" class="controls">
+          <fieldset class="group dense">
+            <legend>Aviary multiblock</legend>
+            <div class="fields">
+              <label>Aviary multiblocks <input type="number" name="aviary_multiblocks" min="1" value="1"></label>
+              <label>Bees per multiblock <input type="number" name="bees" min="0" step="any" value="100"></label>
+              <label>Overclockers <input type="number" name="overclockers" min="0" value="0"></label>
+              <label>Treaters <input type="number" name="treaters" min="0" value="0"></label>
+              <label>Treat <select name="treat"></select></label>
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Centrifuge multiblock</legend>
+            <div class="fields">
+              <label class="full">Comb drops <select name="comb_type">
+                <option value="guaranteed">Guaranteed (3 Speedier + Omega)</option>
+                <option value="probabilistic">Probability-based (3 Stability + Omega)</option>
+              </select></label>
+              <label>Centrifuge multiblocks <input type="number" name="centrifuge_multiblocks" min="1" value="1"></label>
+              <label>Gearboxes <input type="number" name="gearboxes" min="0" max="18" value="8"></label>
+              <label>Overclockers <input type="number" name="centrifuge_overclockers" min="0" max="18" value="10"></label>
+            </div>
+          </fieldset>
+          <p class="note">Every aviary multiblock holds the bees per multiblock above, so total bees = multiblocks × bees. Each centrifuge is a 22-block multiblock: core, ME import, ME export and heater leave 18 blocks for gearboxes + overclockers (at most 18 combined; unused blocks stay empty). Gearboxes burn wax and boost the batch size; overclockers speed it up.</p>
+        </form>
+        <div class="results">
+          <p id="centrifuge-error" class="error" hidden></p>
+          <div id="centrifuge-results"></div>
+        </div>
+      </div>
     </section>
 
     <!-- Dataset -->
     <section id="dataset" class="panel">
-      <form id="dataset-form" class="inputs">
-        <label>Overclockers <input type="number" name="overclockers" min="1" placeholder="all"></label>
-        <label>Treaters <input type="number" name="treaters" min="0" placeholder="all"></label>
+      <form id="dataset-form" class="toolbar">
+        <fieldset class="group">
+          <legend>Filter</legend>
+          <div class="fields">
+            <label>Overclockers <input type="number" name="overclockers" min="1" placeholder="all"></label>
+            <label>Treaters <input type="number" name="treaters" min="0" placeholder="all"></label>
+          </div>
+        </fieldset>
+        <p class="note">Click a column header to sort. One row per aviary / overclocker / treater split of 24 blocks, 1 multiblock.</p>
       </form>
-      <p class="hint">Click a column header to sort. One row per aviary / overclocker / treater split of 24 blocks, 1 multiblock.</p>
       <div id="dataset-results" class="scroll"></div>
     </section>
   </main>
