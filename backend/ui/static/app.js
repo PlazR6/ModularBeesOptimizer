@@ -63,6 +63,7 @@ function renderStats(data) {
     ${statCard("Bees", format(data.bees_total, 0), `${format(data.bees_per_multiblock, 0)} per multiblock`)}
     ${statCard("Electrode lifetime", `${format(data.electrode_lifetime_seconds)} s`, "one electrode")}
     ${statCard("Electrodes / sec", format(data.electrodes_per_second), `${format(perMinute)} / min · ${format(perHour, 0)} / hour`)}
+    ${statCard(`Treats / sec (${build.treat})`, format(data.treats_per_second), `${format(data.treats_per_second * 60)} / min · ${format(data.treats_per_second * 3600, 0)} / hour`)}
     ${statCard("Blocks per multiblock", build.total_blocks, `${build.aviaries} aviaries · ${build.overclockers} overclockers · ${build.treaters} treaters`)}
   </div>`;
 }
@@ -75,6 +76,38 @@ function renderMaterials(data) {
     <td>${show(m.per_second)}</td><td>${show(m.per_second * 60)}</td><td>${show(m.per_second * 3600)}</td></tr>`);
   return `<h2>Materials to keep electrodes replaced</h2>
     <table><tr><th>Material</th><th>Per second</th><th>Per minute</th><th>Per hour</th></tr>${rows.join("")}</table>`;
+}
+
+function renderTreatIngredients(data) {
+  if (!data.treat_ingredients.length) return "";
+  const roundUp = $("#round-up").checked;
+  const show = (amount) => (roundUp ? format(Math.ceil(amount), 0) : format(amount));
+  const rows = data.treat_ingredients.map((i) => `<tr>
+    <td>${escapeHtml(i.ingredient)}</td>
+    <td>${show(i.per_second)}</td><td>${show(i.per_second * 60)}</td><td>${show(i.per_second * 3600)}</td></tr>`);
+  return `<h2>Base ingredients to craft ${format(data.treats_per_second)} ${escapeHtml(data.build.treat)}s / sec</h2>
+    <p class="hint">Intermediate treats are expanded down to their base ingredients; items from vanilla or other mods (and centrifuged honey jelly) are not expanded.</p>
+    <table><tr><th>Ingredient</th><th>Per second</th><th>Per minute</th><th>Per hour</th></tr>${rows.join("")}</table>`;
+}
+
+function renderTreatResourceBees(data) {
+  const supply = data.treat_resource_bees;
+  if (!supply.resources.length) return "";
+  const optional = (value, decimals = 2) => (value === null ? "–" : format(value, decimals));
+  const rows = supply.resources.map((r) => `<tr>
+    <td>${escapeHtml(r.resource)}</td><td>${r.bee ? escapeHtml(r.bee) : "no bee source"}</td><td>${escapeHtml(r.source)}</td>
+    <td>${format(r.needed_per_second)}</td><td>${optional(r.build_per_second)}</td><td>${optional(r.builds)}</td>
+    <td>${optional(r.bees)}</td><td>${optional(r.bees_rounded, 0)}</td></tr>`);
+  const notes = supply.resources.filter((r) => r.note)
+    .map((r) => `<p class="hint"><strong>${escapeHtml(r.resource)}:</strong> ${escapeHtml(r.note)}</p>`).join("");
+  const beeRows = supply.bees_by_bee.map((b) => `<tr>
+    <td>${escapeHtml(b.bee)}</td><td>${format(b.bees)}</td><td>${format(b.bees_rounded, 0)}</td></tr>`);
+  return `<h2>Bees needed to supply those ingredients</h2>
+    <p class="hint">Honey treats come from the bottler (1 honeycomb + 250 mB honey), liquid honey from centrifuged honeycomb, honey jelly from ${data.honey_jelly_route === "imperial" ? "imperial combs" : "honey blocks (1000 mB of honey each, 10% jelly) made from normal bees' honey"}, draconic chunks from 9 draconic dust, and sculk catalysts from a wannabee working a Warden in amber (one catalyst per pick, boosted like a comb). Supply builds are configured like this one, with ${data.stability_upgrades} stability upgrade(s).</p>
+    <table><tr><th>Resource</th><th>Bee</th><th>Source</th><th>Needed / sec</th><th>Build output / sec</th><th>Builds</th><th>Bees</th><th>Bees (rounded)</th></tr>${rows.join("")}</table>
+    ${notes}
+    <table><tr><th>Bee</th><th>Bees</th><th>Bees (rounded)</th></tr>${beeRows.join("")}
+      <tr><td><strong>Total</strong></td><td><strong>${format(supply.bees_total)}</strong></td><td><strong>${format(supply.bees_rounded_total, 0)}</strong></td></tr></table>`;
 }
 
 function renderBeesNeeded(data) {
@@ -110,7 +143,8 @@ let latestBuild = null;
 function renderBuild() {
   if (!latestBuild) return;
   $("#build-results").innerHTML =
-    renderStats(latestBuild) + renderMaterials(latestBuild) + renderBeesNeeded(latestBuild) +
+    renderStats(latestBuild) + renderMaterials(latestBuild) + renderTreatIngredients(latestBuild) + renderTreatResourceBees(latestBuild) +
+    renderBeesNeeded(latestBuild) +
     renderStabilityComparison(latestBuild) + renderTreatComparison(latestBuild);
 }
 
@@ -241,6 +275,66 @@ $("#bee-output-form").addEventListener("input", refreshBeeOutputSoon);
 $("#bee-output-form").addEventListener("submit", (event) => event.preventDefault());
 // endregion Bee Output
 
+// region Centrifuge
+const CENTRIFUGE_FREE_BLOCKS = 18;
+
+function renderWax(wax) {
+  const { centrifuge } = wax;
+  const shortfall = wax.processed_blocks_per_second < wax.comb_blocks_per_second;
+  const rateRow = (label, perSecond, decimals = 2) => `<tr>
+    <td>${label}</td><td>${format(perSecond, decimals)}</td><td>${format(perSecond * 60, decimals)}</td><td>${format(perSecond * 3600, decimals)}</td></tr>`;
+  const detailRow = (label, value) => `<tr><td>${label}</td><td>${value}</td></tr>`;
+  const status = shortfall
+    ? `<span class="error">Too few: ${format(wax.capacity_blocks_per_second)} of ${format(wax.comb_blocks_per_second)} blocks / sec processed</span>`
+    : "Keeps up with the supply";
+  return `<h2>Rates</h2>
+    <table><tr><th>Per</th><th>Second</th><th>Minute</th><th>Hour</th></tr>
+      ${rateRow("Comb blocks produced", wax.comb_blocks_per_second)}
+      ${rateRow("Comb blocks centrifuged", wax.processed_blocks_per_second)}
+      ${rateRow("Wax", wax.wax_per_second)}
+      ${rateRow("Wax blocks", wax.wax_blocks_per_second, 3)}
+    </table>
+    <h2>Setup</h2>
+    <table><tr><th>Detail</th><th>Value</th></tr>
+      ${detailRow("Centrifuges needed", `<strong>${format(wax.centrifuges_needed, 0)}</strong>`)}
+      ${detailRow("Centrifuges you have", `${format(wax.centrifuge_multiblocks, 0)} (${status})`)}
+      ${detailRow("Total bees", `${format(wax.total_bees, 0)} (${format(wax.aviary_multiblocks, 0)} aviary multiblock(s) × ${format(wax.bees_per_multiblock, 0)})`)}
+      ${detailRow("Centrifuge blocks", `${centrifuge.gearboxes} gearboxes · ${centrifuge.overclockers} overclockers`)}
+      ${detailRow("Upgrades", wax.loadout)}
+      ${detailRow("One centrifuge", `${format(centrifuge.blocks_per_second)} comb blocks / sec`)}
+      ${detailRow("Batch", `${centrifuge.blocks_per_batch} blocks every ${centrifuge.ticks_per_batch} ticks`)}
+      ${detailRow("Wax per comb block", format(centrifuge.wax_per_comb_block, 3))}
+    </table>`;
+}
+
+async function refreshCentrifuge() {
+  const values = formValues($("#centrifuge-form"));
+  const output = $("#centrifuge-results");
+  const blockTotal = (Number(values.gearboxes) || 0) + (Number(values.centrifuge_overclockers) || 0);
+  if (blockTotal > CENTRIFUGE_FREE_BLOCKS) {
+    output.innerHTML = "";
+    showError("#centrifuge-error", `Gearboxes + overclockers is ${blockTotal}; a centrifuge only has ${CENTRIFUGE_FREE_BLOCKS} free blocks.`);
+    return;
+  }
+  if (exceedsBlockLimit(values, ["overclockers", "treaters"])) {
+    output.innerHTML = "";
+    showError("#centrifuge-error", OVER_LIMIT_MESSAGE);
+    return;
+  }
+  try {
+    const wax = await callApi("/api/wax", values);
+    showError("#centrifuge-error", "");
+    output.innerHTML = renderWax(wax);
+  } catch (error) {
+    showError("#centrifuge-error", error.message);
+  }
+}
+
+const refreshCentrifugeSoon = debounced(refreshCentrifuge, 200);
+$("#centrifuge-form").addEventListener("input", refreshCentrifugeSoon);
+$("#centrifuge-form").addEventListener("submit", (event) => event.preventDefault());
+// endregion Centrifuge
+
 // region Dataset
 let dataset = null;
 let sortColumn = null;
@@ -286,14 +380,21 @@ async function start() {
   $("#optimizer-form").elements.treat.insertAdjacentHTML("beforeend", treatOptions);
   $("#bee-output-form").elements.treat.innerHTML = $("#build-form").elements.treat.innerHTML;
   $("#bee-output-form").elements.treat.value = "none";
+  $("#centrifuge-form").elements.treat.innerHTML = $("#build-form").elements.treat.innerHTML;
+  $("#centrifuge-form").elements.treat.value = "none";
   const upgradeOptions = Array.from({ length: meta.centrifuge_upgrade_slots + 1 }, (_, count) =>
     `<option value="${count}">${count}${count ? ` (+${format(count * meta.stability_bonus_per_upgrade * 100, 0)}%)` : ""}</option>`).join("");
   $("#build-form").elements.stability_upgrades.innerHTML = upgradeOptions;
+  const jellyRouteForm = $("#build-form").elements.honey_jelly_route;
+  jellyRouteForm.innerHTML = meta.honey_jelly_routes.map((route) =>
+    `<option value="${escapeHtml(route)}">${route === "imperial" ? "imperial bee combs" : "centrifuged honey blocks"}</option>`).join("");
+  jellyRouteForm.value = meta.default_honey_jelly_route;
   $("#bee-output-form").elements.stability_upgrades.innerHTML = upgradeOptions;
   const { bees } = await callApi("/api/bees");
   bees.forEach((bee) => knownBees.add(bee));
   $("#bee-list").innerHTML = bees.map((bee) => `<option value="${escapeHtml(bee)}"></option>`).join("");
   refreshBeeOutput();
+  refreshCentrifuge();
   refreshBuild();
   refreshOptimizer();
 }

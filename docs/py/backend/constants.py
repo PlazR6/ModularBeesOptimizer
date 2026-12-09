@@ -73,3 +73,21 @@ COMBS_PER_BLOCK = 4
 STABILITY_CHANCE_BONUS = 0.15
 CENTRIFUGE_UPGRADE_SLOTS = 4
 # endregion Comb Sources
+
+# region Centrifuge
+# Values from ModularBees 3.4 / ProductiveBees 13.14 (see explanation/modular_centrifuge_math.md).
+CENTRIFUGE_MULTIBLOCK_SIZE = 22
+CENTRIFUGE_FIXED_BLOCKS = 4          # core + ME import hatch + ME export hatch + heater
+CENTRIFUGE_BASE_TICKS = 300          # processing time of one batch before any speed bonus
+CENTRIFUGE_SPEED_UPGRADE_BONUS = 0.15
+CENTRIFUGE_HEATER_SPEED = 3.0
+CENTRIFUGE_OVERCLOCKER_SPEED = 1.5   # netherite electrode power 2.5 (pack value) minus 1
+CENTRIFUGE_OMEGA_PARALLEL = 32
+CENTRIFUGE_CORE_INPUT_SLOTS = 3
+ME_HATCH_SLOTS = 9
+ME_SLOT_CAPACITY = 512               # 8 stacks of 64
+STACK_SIZE = 64
+GEARBOX_BOOST = 1.5                  # extra batch multiplier per gearbox
+GEARBOX_WAX_PER_BATCH = 40
+WAX_PER_WAX_BLOCK = 9
+# endregion Centrifuge

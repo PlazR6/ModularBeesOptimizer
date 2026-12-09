@@ -13,6 +13,7 @@
       <button class="tab active" data-tab="calculator">Calculator</button>
       <button class="tab" data-tab="optimizer">Optimizer</button>
       <button class="tab" data-tab="bee-output">Bee Output</button>
+      <button class="tab" data-tab="centrifuge">Centrifuge</button>
       <button class="tab" data-tab="dataset">Dataset</button>
     </nav>
   </header>
@@ -64,6 +65,33 @@
       <p class="hint">Bees fill aviaries (5 each); overclockers and treaters multiply the output. Leave them at 0 for the plain rate.</p>
       <p id="bee-output-error" class="error" hidden></p>
       <div id="bee-output-results"></div>
+    </section>
+
+    <!-- Centrifuge -->
+    <section id="centrifuge" class="panel">
+      <form id="centrifuge-form" class="sections">
+        <fieldset class="inputs">
+          <legend>Aviary multiblock</legend>
+          <label>Aviary multiblocks <input type="number" name="aviary_multiblocks" min="1" value="1"></label>
+          <label>Bees per multiblock <input type="number" name="bees" min="0" step="any" value="100"></label>
+          <label>Overclockers <input type="number" name="overclockers" min="0" value="0"></label>
+          <label>Treaters <input type="number" name="treaters" min="0" value="0"></label>
+          <label>Treat <select name="treat"></select></label>
+        </fieldset>
+        <fieldset class="inputs">
+          <legend>Centrifuge multiblock</legend>
+          <label>Comb drops <select name="comb_type">
+            <option value="guaranteed">Guaranteed (3 Speedier + Omega)</option>
+            <option value="probabilistic">Probability-based (3 Stability + Omega)</option>
+          </select></label>
+          <label>Centrifuge multiblocks <input type="number" name="centrifuge_multiblocks" min="1" value="1"></label>
+          <label>Gearboxes <input type="number" name="gearboxes" min="0" max="18" value="8"></label>
+          <label>Overclockers <input type="number" name="centrifuge_overclockers" min="0" max="18" value="10"></label>
+        </fieldset>
+      </form>
+      <p class="hint">Every aviary multiblock holds the bees per multiblock above, so total bees = multiblocks × bees. Each centrifuge is a 22-block multiblock: core, ME import, ME export and heater leave 18 blocks for gearboxes + overclockers (at most 18 combined; unused blocks stay empty). Gearboxes burn wax and boost the batch size; overclockers speed it up.</p>
+      <p id="centrifuge-error" class="error" hidden></p>
+      <div id="centrifuge-results"></div>
     </section>
 
     <!-- Dataset -->

@@ -3,9 +3,11 @@
   "backend/aviary_optimizer.py",
   "backend/build_model.py",
   "backend/build_tables.py",
+  "backend/centrifuge_model.py",
   "backend/comb_supply.py",
   "backend/constants.py",
   "backend/ui/__init__.py",
   "backend/ui/api.py",
+  "backend/wax_supply.py",
   "data/comb_outputs.csv"
 ]

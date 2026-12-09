@@ -11,13 +11,16 @@ from backend.aviary_optimizer import AviaryOptimizer
 from backend.build_model import BuildConfig, electrode_lifetime_seconds
 from backend.build_tables import build_treater_table
 from backend.comb_supply import bee_production, bees_needed, list_bees
+from backend.centrifuge_model import FREE_BLOCKS
 from backend.constants import (
     BEES_PER_AVIARY, CENTRIFUGE_UPGRADE_SLOTS, MATERIALS_PER_ELECTRODE, STABILITY_CHANCE_BONUS, TOTAL_BLOCKS,
     TREAT_BOOSTS,
 )
+from backend.wax_supply import wax_requirement
 
 MAX_OPTIMIZER_ROWS = 500
 DEFAULT_OPTIMIZER_ROWS = 50
+COMB_TYPES = ("guaranteed", "probabilistic")
 OPTIMIZER_SORT_COLUMNS = ("bps", "aviaries", "overclockers", "treaters", "electrodes_per_second")
 
 
@@ -112,6 +115,7 @@ def meta_payload(params):
         "default_total_blocks": TOTAL_BLOCKS,
         "centrifuge_upgrade_slots": CENTRIFUGE_UPGRADE_SLOTS,
         "stability_bonus_per_upgrade": STABILITY_CHANCE_BONUS,
+        "centrifuge_free_blocks": FREE_BLOCKS,
     }
 
 
@@ -180,6 +184,26 @@ def bee_production_payload(params):
     )
 
 
+def wax_payload(params):
+    treat = params.get("treat", "none")
+    if treat not in TREAT_BOOSTS:
+        raise ValueError(f"Unknown treat {treat!r}")
+    comb_type = params.get("comb_type", "guaranteed")
+    if comb_type not in COMB_TYPES:
+        raise ValueError(f"Unknown comb type {comb_type!r}")
+    return wax_requirement(
+        probabilistic=comb_type == "probabilistic",
+        bee_count=_number(params, "bees", kind=float, minimum=0),
+        overclockers=_number(params, "overclockers", default=0, minimum=0),
+        treaters=_number(params, "treaters", default=0, minimum=0),
+        treat=treat,
+        gearboxes=_number(params, "gearboxes", default=FREE_BLOCKS, minimum=0),
+        centrifuge_overclockers=_number(params, "centrifuge_overclockers", default=0, minimum=0),
+        centrifuge_multiblocks=_number(params, "centrifuge_multiblocks", default=1, minimum=1),
+        aviary_multiblocks=_number(params, "aviary_multiblocks", default=1, minimum=1),
+    )
+
+
 def table_payload(params):
     table = build_treater_table().reset_index()
     return {"columns": list(table.columns), "rows": table.to_dict("records")}
@@ -194,6 +218,7 @@ API_ROUTES = {
     "/api/table": table_payload,
     "/api/bees": bees_payload,
     "/api/bee-production": bee_production_payload,
+    "/api/wax": wax_payload,
 }
 
 

@@ -241,6 +241,66 @@ $("#bee-output-form").addEventListener("input", refreshBeeOutputSoon);
 $("#bee-output-form").addEventListener("submit", (event) => event.preventDefault());
 // endregion Bee Output
 
+// region Centrifuge
+const CENTRIFUGE_FREE_BLOCKS = 18;
+
+function renderWax(wax) {
+  const { centrifuge } = wax;
+  const shortfall = wax.processed_blocks_per_second < wax.comb_blocks_per_second;
+  const rateRow = (label, perSecond, decimals = 2) => `<tr>
+    <td>${label}</td><td>${format(perSecond, decimals)}</td><td>${format(perSecond * 60, decimals)}</td><td>${format(perSecond * 3600, decimals)}</td></tr>`;
+  const detailRow = (label, value) => `<tr><td>${label}</td><td>${value}</td></tr>`;
+  const status = shortfall
+    ? `<span class="error">Too few: ${format(wax.capacity_blocks_per_second)} of ${format(wax.comb_blocks_per_second)} blocks / sec processed</span>`
+    : "Keeps up with the supply";
+  return `<h2>Rates</h2>
+    <table><tr><th>Per</th><th>Second</th><th>Minute</th><th>Hour</th></tr>
+      ${rateRow("Comb blocks produced", wax.comb_blocks_per_second)}
+      ${rateRow("Comb blocks centrifuged", wax.processed_blocks_per_second)}
+      ${rateRow("Wax", wax.wax_per_second)}
+      ${rateRow("Wax blocks", wax.wax_blocks_per_second, 3)}
+    </table>
+    <h2>Setup</h2>
+    <table><tr><th>Detail</th><th>Value</th></tr>
+      ${detailRow("Centrifuges needed", `<strong>${format(wax.centrifuges_needed, 0)}</strong>`)}
+      ${detailRow("Centrifuges you have", `${format(wax.centrifuge_multiblocks, 0)} (${status})`)}
+      ${detailRow("Total bees", `${format(wax.total_bees, 0)} (${format(wax.aviary_multiblocks, 0)} aviary multiblock(s) × ${format(wax.bees_per_multiblock, 0)})`)}
+      ${detailRow("Centrifuge blocks", `${centrifuge.gearboxes} gearboxes · ${centrifuge.overclockers} overclockers`)}
+      ${detailRow("Upgrades", wax.loadout)}
+      ${detailRow("One centrifuge", `${format(centrifuge.blocks_per_second)} comb blocks / sec`)}
+      ${detailRow("Batch", `${centrifuge.blocks_per_batch} blocks every ${centrifuge.ticks_per_batch} ticks`)}
+      ${detailRow("Wax per comb block", format(centrifuge.wax_per_comb_block, 3))}
+    </table>`;
+}
+
+async function refreshCentrifuge() {
+  const values = formValues($("#centrifuge-form"));
+  const output = $("#centrifuge-results");
+  const blockTotal = (Number(values.gearboxes) || 0) + (Number(values.centrifuge_overclockers) || 0);
+  if (blockTotal > CENTRIFUGE_FREE_BLOCKS) {
+    output.innerHTML = "";
+    showError("#centrifuge-error", `Gearboxes + overclockers is ${blockTotal}; a centrifuge only has ${CENTRIFUGE_FREE_BLOCKS} free blocks.`);
+    return;
+  }
+  if (exceedsBlockLimit(values, ["overclockers", "treaters"])) {
+    output.innerHTML = "";
+    showError("#centrifuge-error", OVER_LIMIT_MESSAGE);
+    return;
+  }
+  try {
+    const wax = await callApi("/api/wax", values);
+    showError("#centrifuge-error", "");
+    output.innerHTML = renderWax(wax);
+  } catch (error) {
+    showError("#centrifuge-error", error.message);
+  }
+}
+
+const refreshCentrifugeSoon = debounced(refreshCentrifuge, 200);
+$("#centrifuge-form").addEventListener("input", refreshCentrifugeSoon);
+$("#centrifuge-form").addEventListener("submit", (event) => event.preventDefault());
+// endregion Centrifuge
+
 // region Dataset
 let dataset = null;
 let sortColumn = null;
@@ -286,6 +346,8 @@ async function start() {
   $("#optimizer-form").elements.treat.insertAdjacentHTML("beforeend", treatOptions);
   $("#bee-output-form").elements.treat.innerHTML = $("#build-form").elements.treat.innerHTML;
   $("#bee-output-form").elements.treat.value = "none";
+  $("#centrifuge-form").elements.treat.innerHTML = $("#build-form").elements.treat.innerHTML;
+  $("#centrifuge-form").elements.treat.value = "none";
   const upgradeOptions = Array.from({ length: meta.centrifuge_upgrade_slots + 1 }, (_, count) =>
     `<option value="${count}">${count}${count ? ` (+${format(count * meta.stability_bonus_per_upgrade * 100, 0)}%)` : ""}</option>`).join("");
   $("#build-form").elements.stability_upgrades.innerHTML = upgradeOptions;
@@ -294,6 +356,7 @@ async function start() {
   bees.forEach((bee) => knownBees.add(bee));
   $("#bee-list").innerHTML = bees.map((bee) => `<option value="${escapeHtml(bee)}"></option>`).join("");
   refreshBeeOutput();
+  refreshCentrifuge();
   refreshBuild();
   refreshOptimizer();
 }
