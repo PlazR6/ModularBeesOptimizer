@@ -6,6 +6,8 @@
   "backend/centrifuge_model.py",
   "backend/comb_supply.py",
   "backend/constants.py",
+  "backend/treat_recipes.py",
+  "backend/treat_resource_supply.py",
   "backend/ui/__init__.py",
   "backend/ui/api.py",
   "backend/wax_supply.py",

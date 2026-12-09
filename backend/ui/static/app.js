@@ -32,6 +32,14 @@ function exceedsBlockLimit(values, keys, checkSum = false) {
   return counts.some((count) => count > MAX_BLOCK_COUNT) || (checkSum && total > MAX_BLOCK_COUNT);
 }
 
+// Wraps each non-empty chunk of rendered HTML in its own result section.
+const asSections = (chunks) =>
+  chunks.filter(Boolean).map((chunk) => `<section class="result-section">${chunk}</section>`).join("");
+
+// Wraps titled sets of sections ([title, chunks]) in one headed group each.
+const asGroups = (groups) =>
+  groups.map(([title, chunks]) => `<div class="result-group"><h2 class="group-title">${title}</h2>${asSections(chunks)}</div>`).join("");
+
 function showError(elementId, message) {
   const element = $(elementId);
   element.hidden = !message;
@@ -105,7 +113,7 @@ function renderTreatResourceBees(data) {
   return `<h2>Bees needed to supply those ingredients</h2>
     <p class="hint">Honey treats come from the bottler (1 honeycomb + 250 mB honey), liquid honey from centrifuged honeycomb, honey jelly from ${data.honey_jelly_route === "imperial" ? "imperial combs" : "honey blocks (1000 mB of honey each, 10% jelly) made from normal bees' honey"}, draconic chunks from 9 draconic dust, and sculk catalysts from a wannabee working a Warden in amber (one catalyst per pick, boosted like a comb). Supply builds are configured like this one, with ${data.stability_upgrades} stability upgrade(s).</p>
     <table><tr><th>Resource</th><th>Bee</th><th>Source</th><th>Needed / sec</th><th>Build output / sec</th><th>Builds</th><th>Bees</th><th>Bees (rounded)</th></tr>${rows.join("")}</table>
-    ${notes}
+    ${notes}</section><section class="result-section"><h2>Bees by species</h2>
     <table><tr><th>Bee</th><th>Bees</th><th>Bees (rounded)</th></tr>${beeRows.join("")}
       <tr><td><strong>Total</strong></td><td><strong>${format(supply.bees_total)}</strong></td><td><strong>${format(supply.bees_rounded_total, 0)}</strong></td></tr></table>`;
 }
@@ -142,10 +150,11 @@ let latestBuild = null;
 
 function renderBuild() {
   if (!latestBuild) return;
-  $("#build-results").innerHTML =
-    renderStats(latestBuild) + renderMaterials(latestBuild) + renderTreatIngredients(latestBuild) + renderTreatResourceBees(latestBuild) +
-    renderBeesNeeded(latestBuild) +
-    renderStabilityComparison(latestBuild) + renderTreatComparison(latestBuild);
+  $("#build-results").innerHTML = asGroups([
+    ["Overview", [renderStats(latestBuild)]],
+    ["Electrodes", [renderMaterials(latestBuild), renderBeesNeeded(latestBuild), renderStabilityComparison(latestBuild)]],
+    ["Treats", [renderTreatIngredients(latestBuild), renderTreatResourceBees(latestBuild), renderTreatComparison(latestBuild)]],
+  ]);
 }
 
 async function refreshBuild() {
@@ -207,8 +216,9 @@ async function refreshOptimizer() {
     const rows = data.rows.map((r, index) => `<tr class="clickable" data-row="${index}">
       <td>${index + 1}</td><td>${escapeHtml(r.treat)}</td><td>${r.aviaries}</td><td>${r.overclockers}</td>
       <td>${r.treaters}</td><td>${format(r.bps)}</td><td>${format(r.electrodes_per_second)}</td></tr>`);
-    $("#optimizer-results").innerHTML = `<p class="hint">${data.matching} matching builds; showing the first ${data.rows.length}. Click a column header to sort, or a row to open it in the calculator.</p>
-      <table>${optimizerHeader()}${rows.join("")}</table>`;
+    $("#optimizer-results").innerHTML = asSections([`<h2>Best builds</h2>
+      <p class="hint">${data.matching} matching builds; showing the first ${data.rows.length}. Click a column header to sort, or a row to open it in the calculator.</p>
+      <table>${optimizerHeader()}${rows.join("")}</table>`]);
     $("#optimizer-results").querySelectorAll("tr.clickable").forEach((row) =>
       row.addEventListener("click", () => loadBuildIntoCalculator(data.rows[row.dataset.row])));
     $("#optimizer-results").querySelectorAll("th.sortable").forEach((th) =>
@@ -236,10 +246,10 @@ function renderBeeProduction(data) {
     <td>${o.amount_min === o.amount_max ? o.amount_min : `${o.amount_min}–${o.amount_max}`}</td>
     <td>${format(o.items_per_comb_block)}</td>
     <td>${format(o.per_second, 3)}</td><td>${format(o.per_second * 60, 3)}</td><td>${format(o.per_second * 3600, 2)}</td></tr>`);
-  return `<div class="stats">
+  return `<h2>Overview</h2><div class="stats">
       ${statCard("Comb blocks / sec", format(data.comb_blocks_per_second, 3), `${format(data.comb_blocks_per_second * 60)} / min`)}
       ${statCard("Aviaries", format(data.aviaries, 2), `${format(data.bee_count, 0)} bees`)}
-    </div>
+    </div></section><section class="result-section">
     <h2>Expected items from ${escapeHtml(data.bee)}</h2>
     <table><tr><th>Item</th><th>Chance</th><th>Amount</th><th>Items / comb block</th><th>Per second</th><th>Per minute</th><th>Per hour</th></tr>${rows.join("")}</table>`;
 }
@@ -264,7 +274,7 @@ async function refreshBeeOutput() {
   try {
     const data = await callApi("/api/bee-production", values);
     showError("#bee-output-error", "");
-    $("#bee-output-results").innerHTML = renderBeeProduction(data);
+    $("#bee-output-results").innerHTML = asSections([renderBeeProduction(data)]);
   } catch (error) {
     showError("#bee-output-error", error.message);
   }
@@ -293,7 +303,7 @@ function renderWax(wax) {
       ${rateRow("Comb blocks centrifuged", wax.processed_blocks_per_second)}
       ${rateRow("Wax", wax.wax_per_second)}
       ${rateRow("Wax blocks", wax.wax_blocks_per_second, 3)}
-    </table>
+    </table></section><section class="result-section">
     <h2>Setup</h2>
     <table><tr><th>Detail</th><th>Value</th></tr>
       ${detailRow("Centrifuges needed", `<strong>${format(wax.centrifuges_needed, 0)}</strong>`)}
@@ -324,7 +334,7 @@ async function refreshCentrifuge() {
   try {
     const wax = await callApi("/api/wax", values);
     showError("#centrifuge-error", "");
-    output.innerHTML = renderWax(wax);
+    output.innerHTML = asSections([renderWax(wax)]);
   } catch (error) {
     showError("#centrifuge-error", error.message);
   }

@@ -26,6 +26,9 @@ BPS_PER_AVIARY = 1.6
 
 BEES_PER_AVIARY = 5
 
+# Seconds between hive cycles before overclockers: timeInHive / 2 + 450 = 2850 ticks.
+HIVE_CYCLE_SECONDS = 142.5
+
 # Extra output each treater adds, per treat type.
 TREAT_BOOSTS = {
     "none": 0.00,
@@ -91,3 +94,130 @@ GEARBOX_BOOST = 1.5                  # extra batch multiplier per gearbox
 GEARBOX_WAX_PER_BATCH = 40
 WAX_PER_WAX_BLOCK = 9
 # endregion Centrifuge
+
+# region Treat Recipes
+# Crafting recipes (all shapeless) from ModularBees-1.21.1-3.4-neoforge.jar, keyed by result item id.
+# Potions are minecraft:potion with a potion_contents component; the potion type is kept in the id.
+TREAT_RECIPES = {
+    # data/modularbees/recipe/royal_treat.json
+    "modularbees:royal_treat": {
+        "output_count": 1,
+        "ingredients": {
+            "productivebees:honey_treat": 1,
+            "modularbees:honey_jelly": 3,
+            "minecraft:potion (healing)": 1,
+        },
+    },
+    # data/modularbees/recipe/ender_treat.json
+    "modularbees:ender_treat": {
+        "output_count": 1,
+        "ingredients": {
+            "modularbees:royal_treat": 2,
+            "modularbees:honey_jelly": 1,
+            "minecraft:dragon_breath": 1,
+            "productivebees:draconic_chunk": 2,
+            "minecraft:potion (swiftness)": 1,
+        },
+    },
+    # data/modularbees/recipe/soul_treat.json
+    "modularbees:soul_treat": {
+        "output_count": 1,
+        "ingredients": {
+            "modularbees:ender_treat": 2,
+            "modularbees:royal_treat": 1,
+            "minecraft:sculk": 2,
+            "minecraft:sculk_catalyst": 1,
+            "minecraft:potion (regeneration)": 1,
+        },
+    },
+}
+
+# UI treat name -> crafted item id, for the treats with a recipe in TREAT_RECIPES.
+TREAT_ITEM_IDS = {
+    "royal treat": "modularbees:royal_treat",
+    "ender treat": "modularbees:ender_treat",
+    "soul treat": "modularbees:soul_treat",
+}
+# endregion Treat Recipes
+
+# region Bee Resources
+# What bees make for the treat ingredients, from ModularBees 3.4 / ProductiveBees 13.14. Fluids are in mB.
+HONEYCOMB = "minecraft:honeycomb"
+LIQUID_HONEY = "productivebees:honey (mB)"
+DRACONIC_DUST = "productivebees:draconic_dust"
+
+# Default path from ONE treat ingredient to the bee resources it is made of. Ingredients not listed here
+# are bee resources themselves, or have no bee source.
+TREAT_INGREDIENT_SOURCES = {
+    # recipe/bottler/honey_treat.json: 1 honeycomb + 250 mB honey -> 1. The crafting recipes (honey_treat.json,
+    # honey_treat_from_block.json) cost the same honeycomb + 250 mB, only as a honey bottle or 1/4 honey block.
+    "productivebees:honey_treat": {HONEYCOMB: 1, LIQUID_HONEY: 250},
+    # recipe/draconic_chunk.json: 9 draconic dust -> 1
+    "productivebees:draconic_chunk": {DRACONIC_DUST: 9},
+}
+
+# Resources made from a bee's combs. "comb_chance": chance the bee makes its comb each cycle
+# (recipe/bee_produce/*.json). "centrifuge_output": the (bee, material) row of comb_outputs.csv the comb is
+# centrifuged into, or None when the comb itself is the resource.
+COMB_RESOURCE_SOURCES = {
+    # bee_produce/bee.json: a normal bee makes 1 honeycomb (a honeycomb block in a modular hive).
+    HONEYCOMB: {"bee": "minecraft:bee", "comb_chance": 1.0, "centrifuge_output": None},
+    # centrifuge/honeycomb.json: honeycomb -> wax + 100 mB honey. Far more honey per bee than the hive's own
+    # honey tank (MBConfig hive.honey_base = 300 mB per cycle), so liquid honey comes from centrifuged honeycomb.
+    LIQUID_HONEY: {
+        "bee": "minecraft:bee", "comb_chance": 1.0,
+        "centrifuge_output": ("minecraft:honeycomb", "fluid:productivebees:honey"),
+    },
+    # bee_produce/draconic_bee.json (comb in 40% of cycles) and centrifuge/honeycomb_draconic.json (30% dust).
+    DRACONIC_DUST: {
+        "bee": "productivebees:draconic", "comb_chance": 0.4,
+        "centrifuge_output": ("productivebees:draconic", "productivebees:draconic_dust"),
+    },
+}
+
+# Honey jelly can be made two ways, picked per build ("honey_jelly_route"). Both are comb resources.
+# "second_stage" is a further centrifuge step on the first stage's output: it takes "input_per_item" of it per
+# honey jelly roll, which succeeds with "chance" (the only chance Stability upgrades can raise here).
+HONEY_JELLY = "modularbees:honey_jelly"
+DEFAULT_HONEY_JELLY_ROUTE = "imperial"
+HONEY_JELLY_ROUTES = {
+    # pb centrifuge/modularbees/honeycomb_imperial.json: 10% honey jelly per imperial comb. Imperial bees can only
+    # be obtained late in the pack.
+    "imperial": {
+        "bee": "productivebees:imperial", "comb_chance": 1.0,
+        "centrifuge_output": ("productivebees:imperial", HONEY_JELLY),
+        "second_stage": None,
+    },
+    # mb centrifuge/honey_jelly.json: a honey block -> 10% honey jelly (+ 20 mB water). A honey block is 4 honey
+    # bottles (vanilla recipe/honey_block.json) = 4 * 250 mB (bottler/honey_bottle.json) = 1000 mB of honey, which
+    # normal bees make from centrifuged honeycomb (400 mB per honeycomb block).
+    "honey block": {
+        "bee": "minecraft:bee", "comb_chance": 1.0,
+        "centrifuge_output": ("minecraft:honeycomb", "fluid:productivebees:honey"),
+        "second_stage": {"input_per_item": 1000, "chance": 0.1, "amount": 1},
+    },
+}
+
+# Resources a wannabee makes from a mob trapped in amber (a bee in the hive's feeder bound to an Amber item that
+# holds the mob). mb BeeTable$BeeCache$MobOutput#get: per bee per cycle the mob's loot table is rolled once and ONE
+# stack is picked uniformly from the result; that stack gets the gene and upgrade boosts like a comb does, so a
+# 1-item stack is worth exactly what one comb block is in bps (no x4: it is never centrifuged).
+# "pick_chance": chance the pick is this item; "items_per_pick": its stack size. The Warden's loot table
+# (vanilla data/minecraft/loot_table/entities/warden.json) is a single entry, 1 sculk catalyst.
+MOB_DROP_RESOURCE_SOURCES = {
+    "minecraft:sculk_catalyst": {
+        "bee": "productivebees:wanna", "mob": "minecraft:warden", "pick_chance": 1.0, "items_per_pick": 1,
+    },
+}
+
+# Why an ingredient is deliberately left without a bee source.
+NO_BEE_SOURCE_NOTES = {
+    # mb TileBeehiveDragon#addDragonBreath: per cycle a dragon hive part adds nextInt(draconic bees / 2,
+    # draconic bees + 1) * 400 mB (MBConfig hive.dragon_breath_base). Only the draconic bee count and the
+    # cycle speed matter, so productivity upgrades, the gene boost and treats do not multiply it.
+    "minecraft:dragon_breath": (
+        "Do not make dragon's breath with draconic bees: a dragon hive part's output is not multiplied by "
+        "productivity upgrades, the gene boost or treats (only overclockers speed it up), so it takes hundreds "
+        "of bees. Supply bottles of dragon's breath another way."
+    ),
+}# endregion Bee Resources
