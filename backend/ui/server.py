@@ -3,9 +3,9 @@
 import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qsl, urlparse
+from urllib.parse import parse_qsl, unquote, urlparse
 
-from backend.constants import UI_STATIC_DIR
+from backend.constants import GUIDE_FILE_TYPES, UI_STATIC_DIR
 from backend.ui.api import API_ROUTES, dispatch, to_json
 
 HOST = "127.0.0.1"
@@ -30,8 +30,17 @@ class UiRequestHandler(BaseHTTPRequestHandler):
         elif url.path in self.STATIC_FILES:
             filename, content_type = self.STATIC_FILES[url.path]
             self._send(200, content_type, (UI_STATIC_DIR / filename).read_bytes())
+        elif (guide_file := self._guide_files().get(unquote(url.path))):
+            path, content_type = guide_file
+            self._send(200, content_type, path.read_bytes())
         else:
             self._send_json(404, {"error": "Not found"})
+
+    @staticmethod
+    def _guide_files():
+        """URL path -> (file, content type); read on every request so new guides and images show up right away."""
+        return {f"/{path.name}": (path, content_type)
+                for pattern, content_type in GUIDE_FILE_TYPES.items() for path in UI_STATIC_DIR.glob(pattern)}
 
     def log_message(self, format, *args):
         pass   # keep the terminal quiet

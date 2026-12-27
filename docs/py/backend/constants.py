@@ -4,6 +4,15 @@ from pathlib import Path
 
 # region Paths
 UI_STATIC_DIR = Path(__file__).parent / "ui" / "static"
+# Markdown guides in UI_STATIC_DIR and the images they use: file pattern -> content type.
+GUIDE_FILE_TYPES = {
+    "*_guide.md": "text/markdown; charset=utf-8",
+    "*.png": "image/png",
+    "*.jpg": "image/jpeg",
+    "*.jpeg": "image/jpeg",
+    "*.gif": "image/gif",
+    "*.webp": "image/webp",
+}
 PAGES_DIR = Path(__file__).parent.parent / "docs"   # GitHub Pages site (generated)
 DATA_DIR = Path(__file__).parent.parent / "data"
 COMB_OUTPUTS_CSV = DATA_DIR / "comb_outputs.csv"
