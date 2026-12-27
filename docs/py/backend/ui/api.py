@@ -13,9 +13,11 @@ from backend.build_tables import build_treater_table
 from backend.comb_supply import bee_production, bees_needed, list_bees
 from backend.centrifuge_model import FREE_BLOCKS
 from backend.constants import (
-    BEES_PER_AVIARY, CENTRIFUGE_UPGRADE_SLOTS, MATERIALS_PER_ELECTRODE, STABILITY_CHANCE_BONUS, TOTAL_BLOCKS,
-    TREAT_BOOSTS,
+    BEES_PER_AVIARY, CENTRIFUGE_UPGRADE_SLOTS, DEFAULT_HONEY_JELLY_ROUTE, HONEY_JELLY_ROUTES, MATERIALS_PER_ELECTRODE,
+    STABILITY_CHANCE_BONUS, TOTAL_BLOCKS, TREAT_BOOSTS,
 )
+from backend.treat_recipes import base_ingredients_per_second
+from backend.treat_resource_supply import bees_for_treat_resources
 from backend.wax_supply import wax_requirement
 
 MAX_OPTIMIZER_ROWS = 500
@@ -42,10 +44,11 @@ def _number(params, key, kind=int, default=None, minimum=None):
 
 
 # region Build Summary
-def summarize_build(build, stability_upgrades=0):
+def summarize_build(build, stability_upgrades=0, honey_jelly_route=DEFAULT_HONEY_JELLY_ROUTE):
     """
     A JSON-ready dict describing `build` (a BuildConfig); figures marked "per multiblock" are for one copy.
-    `stability_upgrades` applies to the supply (bees needed) figures.
+    `stability_upgrades` applies to the supply (bees needed) figures, and `honey_jelly_route` ("imperial" or
+    "honey block") picks how the treats' honey jelly is made.
     """
     per_second = build.materials_per_second
     lifetime = electrode_lifetime_seconds(build.aviaries)
@@ -66,6 +69,12 @@ def summarize_build(build, stability_upgrades=0):
         "bees_total": bees_per_multiblock * build.multiblocks,
         "electrode_lifetime_seconds": lifetime,
         "electrodes_per_second": build.overclockers / lifetime * build.multiblocks,
+        "treats_per_second": build.treats_per_second,
+        "treat_ingredients": [
+            {"ingredient": name, "per_second": amount} for name, amount in base_ingredients_per_second(build).items()
+        ],
+        "honey_jelly_route": honey_jelly_route,
+        "treat_resource_bees": bees_for_treat_resources(build, stability_upgrades, honey_jelly_route),
         "materials": [{"material": name, "per_second": amount} for name, amount in per_second.items()],
         "stability_upgrades": stability_upgrades,
         "bees_needed": _bees_needed_rows(build, per_second, stability_upgrades),
@@ -116,6 +125,8 @@ def meta_payload(params):
         "centrifuge_upgrade_slots": CENTRIFUGE_UPGRADE_SLOTS,
         "stability_bonus_per_upgrade": STABILITY_CHANCE_BONUS,
         "centrifuge_free_blocks": FREE_BLOCKS,
+        "honey_jelly_routes": list(HONEY_JELLY_ROUTES),
+        "default_honey_jelly_route": DEFAULT_HONEY_JELLY_ROUTE,
     }
 
 
@@ -123,6 +134,9 @@ def build_payload(params):
     treat = params.get("treat", "none")
     if treat not in TREAT_BOOSTS:
         raise ValueError(f"Unknown treat {treat!r}")
+    honey_jelly_route = params.get("honey_jelly_route") or DEFAULT_HONEY_JELLY_ROUTE
+    if honey_jelly_route not in HONEY_JELLY_ROUTES:
+        raise ValueError(f"Unknown honey jelly route {honey_jelly_route!r}")
     build = BuildConfig(
         aviaries=_number(params, "aviaries", minimum=1),
         overclockers=_number(params, "overclockers", minimum=0),
@@ -131,7 +145,7 @@ def build_payload(params):
         multiblocks=_number(params, "multiblocks", default=1, minimum=1),
     )
     try:
-        return summarize_build(build, _number(params, "stability_upgrades", default=0, minimum=0))
+        return summarize_build(build, _number(params, "stability_upgrades", default=0, minimum=0), honey_jelly_route)
     except OverflowError:
         raise ValueError("Those numbers are too large to calculate (too many aviaries)") from None
 

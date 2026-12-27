@@ -11,6 +11,7 @@
     <h1>Modular Bees Calculator</h1>
     <nav>
       <button class="tab active" data-tab="calculator">Calculator</button>
+      <button class="tab" data-tab="guide">Guide</button>
       <button class="tab" data-tab="optimizer">Optimizer</button>
       <button class="tab" data-tab="bee-output">Bee Output</button>
       <button class="tab" data-tab="centrifuge">Centrifuge</button>
@@ -104,8 +105,28 @@
       <p class="hint">Click a column header to sort. One row per aviary / overclocker / treater split of 24 blocks, 1 multiblock.</p>
       <div id="dataset-results" class="scroll"></div>
     </section>
+
+    <!-- Guide -->
+    <section id="guide" class="panel">
+      <p id="guide-error" class="error" hidden></p>
+      <div id="guide-cards" class="cards"></div>
+      <div id="guide-layout" hidden>
+        <aside id="guide-sidebar">
+          <button id="guide-back" class="link" type="button">← All guides</button>
+          <div id="guide-index" hidden>
+            <input type="search" id="guide-search" placeholder="Search headers…" aria-label="Search headers" autocomplete="off">
+            <nav id="guide-toc" aria-label="Guide sections"></nav>
+            <p id="guide-no-match" class="hint" hidden>No matching headers.</p>
+          </div>
+        </aside>
+        <article id="guide-content"></article>
+      </div>
+    </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.4.4/lib/marked.umd.js"
+    integrity="sha384-jNEnTuqSGgoM4cVRjeXME34uTqvv20hwdAqBzDjqmbTZwzOIJeKLFnuBpgC8yIYU"
+    crossorigin="anonymous"></script>
   <script src="api.js"></script>
   <script src="app.js"></script>
 </body>

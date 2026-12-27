@@ -44,6 +44,7 @@ function showTab(name) {
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
   document.querySelectorAll(".panel").forEach((panel) => panel.classList.toggle("active", panel.id === name));
   if (name === "dataset") loadDataset();
+  if (name === "guide") showGuideCards();
 }
 
 document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => showTab(tab.dataset.tab)));
@@ -63,6 +64,7 @@ function renderStats(data) {
     ${statCard("Bees", format(data.bees_total, 0), `${format(data.bees_per_multiblock, 0)} per multiblock`)}
     ${statCard("Electrode lifetime", `${format(data.electrode_lifetime_seconds)} s`, "one electrode")}
     ${statCard("Electrodes / sec", format(data.electrodes_per_second), `${format(perMinute)} / min · ${format(perHour, 0)} / hour`)}
+    ${statCard(`Treats / sec (${build.treat})`, format(data.treats_per_second), `${format(data.treats_per_second * 60)} / min · ${format(data.treats_per_second * 3600, 0)} / hour`)}
     ${statCard("Blocks per multiblock", build.total_blocks, `${build.aviaries} aviaries · ${build.overclockers} overclockers · ${build.treaters} treaters`)}
   </div>`;
 }
@@ -75,6 +77,38 @@ function renderMaterials(data) {
     <td>${show(m.per_second)}</td><td>${show(m.per_second * 60)}</td><td>${show(m.per_second * 3600)}</td></tr>`);
   return `<h2>Materials to keep electrodes replaced</h2>
     <table><tr><th>Material</th><th>Per second</th><th>Per minute</th><th>Per hour</th></tr>${rows.join("")}</table>`;
+}
+
+function renderTreatIngredients(data) {
+  if (!data.treat_ingredients.length) return "";
+  const roundUp = $("#round-up").checked;
+  const show = (amount) => (roundUp ? format(Math.ceil(amount), 0) : format(amount));
+  const rows = data.treat_ingredients.map((i) => `<tr>
+    <td>${escapeHtml(i.ingredient)}</td>
+    <td>${show(i.per_second)}</td><td>${show(i.per_second * 60)}</td><td>${show(i.per_second * 3600)}</td></tr>`);
+  return `<h2>Base ingredients to craft ${format(data.treats_per_second)} ${escapeHtml(data.build.treat)}s / sec</h2>
+    <p class="hint">Intermediate treats are expanded down to their base ingredients; items from vanilla or other mods (and centrifuged honey jelly) are not expanded.</p>
+    <table><tr><th>Ingredient</th><th>Per second</th><th>Per minute</th><th>Per hour</th></tr>${rows.join("")}</table>`;
+}
+
+function renderTreatResourceBees(data) {
+  const supply = data.treat_resource_bees;
+  if (!supply.resources.length) return "";
+  const optional = (value, decimals = 2) => (value === null ? "–" : format(value, decimals));
+  const rows = supply.resources.map((r) => `<tr>
+    <td>${escapeHtml(r.resource)}</td><td>${r.bee ? escapeHtml(r.bee) : "no bee source"}</td><td>${escapeHtml(r.source)}</td>
+    <td>${format(r.needed_per_second)}</td><td>${optional(r.build_per_second)}</td><td>${optional(r.builds)}</td>
+    <td>${optional(r.bees)}</td><td>${optional(r.bees_rounded, 0)}</td></tr>`);
+  const notes = supply.resources.filter((r) => r.note)
+    .map((r) => `<p class="hint"><strong>${escapeHtml(r.resource)}:</strong> ${escapeHtml(r.note)}</p>`).join("");
+  const beeRows = supply.bees_by_bee.map((b) => `<tr>
+    <td>${escapeHtml(b.bee)}</td><td>${format(b.bees)}</td><td>${format(b.bees_rounded, 0)}</td></tr>`);
+  return `<h2>Bees needed to supply those ingredients</h2>
+    <p class="hint">Honey treats come from the bottler (1 honeycomb + 250 mB honey), liquid honey from centrifuged honeycomb, honey jelly from ${data.honey_jelly_route === "imperial" ? "imperial combs" : "honey blocks (1000 mB of honey each, 10% jelly) made from normal bees' honey"}, draconic chunks from 9 draconic dust, and sculk catalysts from a wannabee working a Warden in amber (one catalyst per pick, boosted like a comb). Supply builds are configured like this one, with ${data.stability_upgrades} stability upgrade(s).</p>
+    <table><tr><th>Resource</th><th>Bee</th><th>Source</th><th>Needed / sec</th><th>Build output / sec</th><th>Builds</th><th>Bees</th><th>Bees (rounded)</th></tr>${rows.join("")}</table>
+    ${notes}
+    <table><tr><th>Bee</th><th>Bees</th><th>Bees (rounded)</th></tr>${beeRows.join("")}
+      <tr><td><strong>Total</strong></td><td><strong>${format(supply.bees_total)}</strong></td><td><strong>${format(supply.bees_rounded_total, 0)}</strong></td></tr></table>`;
 }
 
 function renderBeesNeeded(data) {
@@ -110,7 +144,8 @@ let latestBuild = null;
 function renderBuild() {
   if (!latestBuild) return;
   $("#build-results").innerHTML =
-    renderStats(latestBuild) + renderMaterials(latestBuild) + renderBeesNeeded(latestBuild) +
+    renderStats(latestBuild) + renderMaterials(latestBuild) + renderTreatIngredients(latestBuild) + renderTreatResourceBees(latestBuild) +
+    renderBeesNeeded(latestBuild) +
     renderStabilityComparison(latestBuild) + renderTreatComparison(latestBuild);
 }
 
@@ -336,6 +371,84 @@ $("#dataset-form").addEventListener("input", () => dataset && renderDataset());
 $("#dataset-form").addEventListener("submit", (event) => event.preventDefault());
 // endregion Dataset
 
+// region Guide
+// One card per guide. To add one: put <name>_guide.md in this folder and list it here.
+const GUIDES = [
+  { file: "beginner_guide.md", title: "Beginner's Guide", description: "New to Modular Bees? Start here." },
+  { file: "soul_treats_guide.md", title: "Soul Treats Guide", description: "Advanced: optimal hives, treat production and centrifuges, by @zovrah." },
+];
+let openGuideFile = null;
+
+function showGuideCards() {
+  openGuideFile = null;
+  $("#guide-cards").hidden = false;
+  $("#guide-layout").hidden = true;
+  $("#guide-content").innerHTML = "";
+  showError("#guide-error", "");
+}
+
+// The index on the left: one link per heading below the title, built from the rendered guide.
+const guideHeadings = () => [...document.querySelectorAll("#guide-content :is(h2, h3, h4)")];
+
+function buildGuideIndex() {
+  const headings = guideHeadings();
+  headings.forEach((heading, index) => { heading.id = `guide-section-${index}`; });
+  $("#guide-toc").innerHTML = headings.map((heading) =>
+    `<a href="#${heading.id}" class="level-${heading.tagName[1]}">${escapeHtml(heading.textContent.replace(/:$/, ""))}</a>`).join("");
+  $("#guide-index").hidden = !headings.length;
+  $("#guide-search").value = "";
+  filterGuideIndex();
+  highlightGuideSection();
+}
+
+function filterGuideIndex() {
+  const query = $("#guide-search").value.trim().toLowerCase();
+  const links = [...$("#guide-toc").children];
+  links.forEach((link) => { link.hidden = !link.textContent.toLowerCase().includes(query); });
+  $("#guide-no-match").hidden = links.some((link) => !link.hidden);
+}
+
+// Marks the section being read: the last heading that has reached the top of the window,
+// or the last one of all at the bottom of the page, where it may be unable to get that far.
+function highlightGuideSection() {
+  if (!openGuideFile) return;
+  const atBottom = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+  const current = guideHeadings().filter((heading) => atBottom || heading.getBoundingClientRect().top < 120).pop();
+  [...$("#guide-toc").children].forEach((link) =>
+    link.classList.toggle("active", Boolean(current) && link.hash === `#${current.id}`));
+}
+
+$("#guide-search").addEventListener("input", filterGuideIndex);
+$("#guide-search").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") $("#guide-toc a:not([hidden])")?.click();
+});
+window.addEventListener("scroll", highlightGuideSection, { passive: true });
+
+// The guides are our own files, so their rendered HTML is trusted (marked does not sanitize).
+async function openGuide(file) {
+  openGuideFile = file;
+  $("#guide-cards").hidden = true;
+  $("#guide-layout").hidden = false;
+  $("#guide-index").hidden = true;
+  window.scrollTo(0, 0);
+  try {
+    const response = await fetch(file);
+    if (!response.ok) throw new Error(`Could not load the guide (${response.status})`);
+    const html = marked.parse(await response.text());
+    if (openGuideFile !== file) return;   // the reader already left
+    $("#guide-content").innerHTML = html;
+    buildGuideIndex();
+  } catch (error) {
+    if (openGuideFile === file) showError("#guide-error", error.message);
+  }
+}
+
+$("#guide-cards").innerHTML = GUIDES.map((guide) => `<button class="card" type="button" data-file="${escapeHtml(guide.file)}">
+  <strong>${escapeHtml(guide.title)}</strong><span>${escapeHtml(guide.description)}</span></button>`).join("");
+$("#guide-cards").querySelectorAll(".card").forEach((card) => card.addEventListener("click", () => openGuide(card.dataset.file)));
+$("#guide-back").addEventListener("click", showGuideCards);
+// endregion Guide
+
 // region Startup
 async function start() {
   const meta = await callApi("/api/meta");
@@ -351,6 +464,10 @@ async function start() {
   const upgradeOptions = Array.from({ length: meta.centrifuge_upgrade_slots + 1 }, (_, count) =>
     `<option value="${count}">${count}${count ? ` (+${format(count * meta.stability_bonus_per_upgrade * 100, 0)}%)` : ""}</option>`).join("");
   $("#build-form").elements.stability_upgrades.innerHTML = upgradeOptions;
+  const jellyRouteForm = $("#build-form").elements.honey_jelly_route;
+  jellyRouteForm.innerHTML = meta.honey_jelly_routes.map((route) =>
+    `<option value="${escapeHtml(route)}">${route === "imperial" ? "imperial bee combs" : "centrifuged honey blocks"}</option>`).join("");
+  jellyRouteForm.value = meta.default_honey_jelly_route;
   $("#bee-output-form").elements.stability_upgrades.innerHTML = upgradeOptions;
   const { bees } = await callApi("/api/bees");
   bees.forEach((bee) => knownBees.add(bee));

@@ -10,7 +10,7 @@ import json
 import shutil
 from pathlib import Path
 
-from backend.constants import DATA_DIR, PAGES_DIR, UI_STATIC_DIR
+from backend.constants import DATA_DIR, GUIDE_FILE_TYPES, PAGES_DIR, UI_STATIC_DIR
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 PYTHON_SUBDIR = "py"
@@ -40,7 +40,8 @@ def _browser_files():
 
 # region Writing Site
 def _copy_static_files():
-    for name in STATIC_FILES:
+    guide_files = [path.name for pattern in GUIDE_FILE_TYPES for path in UI_STATIC_DIR.glob(pattern)]
+    for name in (*STATIC_FILES, *guide_files):
         shutil.copy2(UI_STATIC_DIR / name, PAGES_DIR / name)
     source_name, published_name = BROWSER_API_FILE
     shutil.copy2(UI_STATIC_DIR / source_name, PAGES_DIR / published_name)

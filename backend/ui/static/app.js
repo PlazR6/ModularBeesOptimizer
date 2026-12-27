@@ -44,6 +44,7 @@ function showTab(name) {
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
   document.querySelectorAll(".panel").forEach((panel) => panel.classList.toggle("active", panel.id === name));
   if (name === "dataset") loadDataset();
+  if (name === "guide") showGuideCards();
 }
 
 document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => showTab(tab.dataset.tab)));
@@ -369,6 +370,84 @@ function renderDataset() {
 $("#dataset-form").addEventListener("input", () => dataset && renderDataset());
 $("#dataset-form").addEventListener("submit", (event) => event.preventDefault());
 // endregion Dataset
+
+// region Guide
+// One card per guide. To add one: put <name>_guide.md in this folder and list it here.
+const GUIDES = [
+  { file: "beginner_guide.md", title: "Beginner's Guide", description: "New to Modular Bees? Start here." },
+  { file: "soul_treats_guide.md", title: "Soul Treats Guide", description: "Advanced: optimal hives, treat production and centrifuges, by @zovrah." },
+];
+let openGuideFile = null;
+
+function showGuideCards() {
+  openGuideFile = null;
+  $("#guide-cards").hidden = false;
+  $("#guide-layout").hidden = true;
+  $("#guide-content").innerHTML = "";
+  showError("#guide-error", "");
+}
+
+// The index on the left: one link per heading below the title, built from the rendered guide.
+const guideHeadings = () => [...document.querySelectorAll("#guide-content :is(h2, h3, h4)")];
+
+function buildGuideIndex() {
+  const headings = guideHeadings();
+  headings.forEach((heading, index) => { heading.id = `guide-section-${index}`; });
+  $("#guide-toc").innerHTML = headings.map((heading) =>
+    `<a href="#${heading.id}" class="level-${heading.tagName[1]}">${escapeHtml(heading.textContent.replace(/:$/, ""))}</a>`).join("");
+  $("#guide-index").hidden = !headings.length;
+  $("#guide-search").value = "";
+  filterGuideIndex();
+  highlightGuideSection();
+}
+
+function filterGuideIndex() {
+  const query = $("#guide-search").value.trim().toLowerCase();
+  const links = [...$("#guide-toc").children];
+  links.forEach((link) => { link.hidden = !link.textContent.toLowerCase().includes(query); });
+  $("#guide-no-match").hidden = links.some((link) => !link.hidden);
+}
+
+// Marks the section being read: the last heading that has reached the top of the window,
+// or the last one of all at the bottom of the page, where it may be unable to get that far.
+function highlightGuideSection() {
+  if (!openGuideFile) return;
+  const atBottom = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+  const current = guideHeadings().filter((heading) => atBottom || heading.getBoundingClientRect().top < 120).pop();
+  [...$("#guide-toc").children].forEach((link) =>
+    link.classList.toggle("active", Boolean(current) && link.hash === `#${current.id}`));
+}
+
+$("#guide-search").addEventListener("input", filterGuideIndex);
+$("#guide-search").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") $("#guide-toc a:not([hidden])")?.click();
+});
+window.addEventListener("scroll", highlightGuideSection, { passive: true });
+
+// The guides are our own files, so their rendered HTML is trusted (marked does not sanitize).
+async function openGuide(file) {
+  openGuideFile = file;
+  $("#guide-cards").hidden = true;
+  $("#guide-layout").hidden = false;
+  $("#guide-index").hidden = true;
+  window.scrollTo(0, 0);
+  try {
+    const response = await fetch(file);
+    if (!response.ok) throw new Error(`Could not load the guide (${response.status})`);
+    const html = marked.parse(await response.text());
+    if (openGuideFile !== file) return;   // the reader already left
+    $("#guide-content").innerHTML = html;
+    buildGuideIndex();
+  } catch (error) {
+    if (openGuideFile === file) showError("#guide-error", error.message);
+  }
+}
+
+$("#guide-cards").innerHTML = GUIDES.map((guide) => `<button class="card" type="button" data-file="${escapeHtml(guide.file)}">
+  <strong>${escapeHtml(guide.title)}</strong><span>${escapeHtml(guide.description)}</span></button>`).join("");
+$("#guide-cards").querySelectorAll(".card").forEach((card) => card.addEventListener("click", () => openGuide(card.dataset.file)));
+$("#guide-back").addEventListener("click", showGuideCards);
+// endregion Guide
 
 // region Startup
 async function start() {

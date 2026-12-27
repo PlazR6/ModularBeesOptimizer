@@ -47,3 +47,62 @@ th.sortable:hover { color: var(--text); }
 .sections { display: flex; flex-direction: column; gap: 0.9rem; }
 fieldset.inputs { margin: 0; }
 fieldset.inputs legend { padding: 0 0.4rem; font-weight: 600; font-size: 0.9rem; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.9rem; }
+.card { display: flex; flex-direction: column; gap: 0.35rem; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem; cursor: pointer; }
+.card:hover { background: var(--accent-soft); border-color: var(--accent); }
+.card span { color: var(--muted); font-size: 0.85rem; }
+.link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+.cards[hidden], .link[hidden] { display: none; }
+
+/* Guide: index at the left edge, text fills the rest of the window; sizes scale with the window. */
+main:has(#guide.active #guide-layout:not([hidden])) { max-width: none; }
+#guide-layout { --guide-font: clamp(1.1rem, 0.7rem + 0.4vw, 1.6rem); display: grid; grid-template-columns: calc(15 * var(--guide-font)) minmax(0, 1fr); gap: 3vw; padding-right: 6vw; align-items: start; }
+#guide-layout[hidden] { display: none; }
+#guide-sidebar { font-size: calc(0.9 * var(--guide-font)); position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+#guide-search { width: 100%; margin: 0.9rem 0 0.6rem; }
+#guide-toc { display: flex; flex-direction: column; gap: 0; }
+#guide-toc a { padding: 0.25em 0.6em; border-left: 2px solid var(--border); color: var(--muted); text-decoration: none; }
+#guide-toc a[hidden] { display: none; }
+#guide-toc a:hover { color: var(--text); }
+#guide-toc a.active { border-left-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+#guide-toc .level-2 { color: var(--text); font-weight: 600; }
+#guide-toc .level-3 { padding-left: 1.4em; }
+#guide-toc .level-4 { padding-left: 2.4em; font-size: 0.92em; }
+
+#guide-content { font-size: var(--guide-font); line-height: 1.7; }
+#guide-content > :first-child { margin-top: 0; }
+#guide-content :is(h2, h3, h4) { scroll-margin-top: 1rem; }
+#guide-content h1 { font-size: 1.8em; margin: 1rem 0 0.5rem; }
+#guide-content h2 { font-size: 1.5em; margin: 0 0 1rem; color: var(--accent); }
+#guide-content h3 { font-size: 1.2em; margin: 2.2rem 0 0.7rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
+#guide-content h4 { font-size: 1em; margin: 1.6rem 0 0.6rem; }
+#guide-content hr { border: 0; border-top: 2px solid var(--border); margin: 3rem 0 2rem; }
+#guide-content a { color: var(--accent); }
+#guide-content img { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; }
+#guide-content pre { white-space: pre-wrap; }
+#guide-content li { margin: 0.3rem 0; }
+#guide-content blockquote { margin: 1.4rem 0; padding: 0.8rem 1.1rem; border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--surface); }
+#guide-content blockquote > * { margin: 0; }
+/* Editor's notes: <blockquote class="editor-note">, set apart from the author's own tips. */
+#guide-content .editor-note { --note: #e8c07d; padding: 0 1.1rem 0.9rem; border: 1px dashed var(--note); border-radius: 8px; background: rgb(232 192 125 / 7%); font-size: 0.94em; font-style: italic; }
+#guide-content .editor-note > * + * { margin-top: 0.8rem; }
+#guide-content .editor-note > p:first-child > strong:first-child { display: block; width: fit-content; margin: 0 0 0.7rem -1.1rem; padding: 0.2em 1.1rem; border-radius: 7px 0 8px 0; background: var(--note); color: var(--bg); font-size: 0.85em; font-style: normal; }
+#guide-content table { margin: 1.2rem 0; }
+#guide-content th, #guide-content td { text-align: left; white-space: normal; border-bottom: 1px solid var(--border); }
+#guide-content th { font-size: 1.08em; text-align: center; color: var(--text); background: var(--accent-soft); }
+#guide-content td[align=center] { text-align: center; }
+#guide-content tr:last-child td { border-bottom: 0; }
+#guide-content tbody tr:nth-child(even) td { background: rgb(255 255 255 / 3%); }
+/* A markdown table with an empty header row is a plain list of values. */
+#guide-content table:not(:has(th:not(:empty))) { width: auto; min-width: 20rem; max-width: 100%; }
+#guide-content table:not(:has(th:not(:empty))) thead { display: none; }
+#guide-content table:not(:has(th:not(:empty))) td:first-child { color: var(--accent); font-weight: 600; }
+/* <div class="columns"> with one <div> per column; stacks when there is no room. */
+#guide-content .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 0 1.5rem; }
+#guide-content .columns h4 { margin-top: 0.6rem; }
+
+@media (max-width: 56rem) {
+  #guide-layout { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; padding-right: 0; }
+  #guide-sidebar { position: static; max-height: 16rem; }
+}
