@@ -65,7 +65,7 @@ class TestBuildModel(unittest.TestCase):
     def test_material_cost_scales_with_multiblocks(self):
         single = BuildConfig(8, 8, 8, "soul treat").materials_per_second
         triple = BuildConfig(8, 8, 8, "soul treat", multiblocks=3).materials_per_second
-        for material in single.index:
+        for material in single:
             with self.subTest(material=material):
                 self.assertAlmostEqual(triple[material], single[material] * 3)
     # endregion Electrodes

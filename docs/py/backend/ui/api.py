@@ -77,32 +77,22 @@ def summarize_build(build, stability_upgrades=0, honey_jelly_route=DEFAULT_HONEY
         "treat_resource_bees": bees_for_treat_resources(build, stability_upgrades, honey_jelly_route),
         "materials": [{"material": name, "per_second": amount} for name, amount in per_second.items()],
         "stability_upgrades": stability_upgrades,
-        "bees_needed": _bees_needed_rows(build, per_second, stability_upgrades),
+        "bees_needed": bees_needed(build, per_second, stability_upgrades),
         "stability_comparison": _stability_comparison_rows(build, per_second),
         "treat_comparison": _treat_comparison_rows(build),
     }
-
-
-def _bees_needed_rows(build, per_second, stability_upgrades):
-    table = bees_needed(build, per_second, stability_upgrades).rename_axis("material").reset_index()
-    return table.rename(columns={
-        "needed/sec": "needed_per_second",
-        "per_block": "items_per_comb_block",
-        "build items/sec": "build_items_per_second",
-        "bees (rounded)": "bees_rounded",
-    }).to_dict("records")
 
 
 def _stability_comparison_rows(build, per_second):
     """Bees needed at every upgrade count (0 to the slot limit): total and per material."""
     rows = []
     for upgrades in range(CENTRIFUGE_UPGRADE_SLOTS + 1):
-        table = bees_needed(build, per_second, upgrades)
+        supply_rows = bees_needed(build, per_second, upgrades)
         rows.append({
             "upgrades": upgrades,
-            "bees_total": table["bees"].sum(),
-            "bees_rounded_total": table["bees (rounded)"].sum(),
-            "bees_rounded_by_material": table["bees (rounded)"].to_dict(),
+            "bees_total": sum(row["bees"] for row in supply_rows),
+            "bees_rounded_total": sum(row["bees_rounded"] for row in supply_rows),
+            "bees_rounded_by_material": {row["material"]: row["bees_rounded"] for row in supply_rows},
         })
     return rows
 
@@ -171,13 +161,14 @@ def optimizer_payload(params):
     limit = min(_number(params, "limit", default=DEFAULT_OPTIMIZER_ROWS, minimum=1), MAX_OPTIMIZER_ROWS)
 
     results, _best = optimizer.calculate()
-    lifetimes = {aviaries: electrode_lifetime_seconds(aviaries) for aviaries in results["aviaries"].unique()}
-    results["electrodes_per_second"] = results["overclockers"] / results["aviaries"].map(lifetimes)
-    matching = results[results["electrodes_per_second"] <= max_electrodes]
-    if treat:
-        matching = matching[matching["treat"] == treat]
-    matching = matching.sort_values(sort_by, ascending=ascending, kind="stable")
-    return {"matching": len(matching), "rows": matching.head(limit).to_dict("records")}
+    lifetimes = {aviaries: electrode_lifetime_seconds(aviaries) for aviaries in {row["aviaries"] for row in results}}
+    rows = [{**row, "electrodes_per_second": row["overclockers"] / lifetimes[row["aviaries"]]} for row in results]
+    matching = [
+        row for row in rows
+        if row["electrodes_per_second"] <= max_electrodes and (not treat or row["treat"] == treat)
+    ]
+    matching.sort(key=lambda row: row[sort_by], reverse=not ascending)
+    return {"matching": len(matching), "rows": matching[:limit]}
 
 
 def bees_payload(params):
@@ -219,8 +210,8 @@ def wax_payload(params):
 
 
 def table_payload(params):
-    table = build_treater_table().reset_index()
-    return {"columns": list(table.columns), "rows": table.to_dict("records")}
+    rows = build_treater_table()
+    return {"columns": list(rows[0]), "rows": rows}
 # endregion Payloads
 
 
@@ -237,8 +228,8 @@ API_ROUTES = {
 
 
 def to_json(payload):
-    """JSON text for a payload (numpy numbers are unwrapped)."""
-    return json.dumps(payload, default=lambda value: value.item())
+    """JSON text for a payload."""
+    return json.dumps(payload)
 
 
 def dispatch(path, params):

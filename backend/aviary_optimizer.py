@@ -1,5 +1,3 @@
-import pandas as pd
-
 from backend.build_model import bps_no_treaters, bps_with_treaters
 from backend.constants import TOTAL_BLOCKS, TREAT_BOOSTS
 
@@ -32,8 +30,8 @@ class AviaryOptimizer:
 
     def calculate(self):
         """
-        Returns (all_results, best), where all_results is a DataFrame of every
-        build sorted best-first and best is the top row as a dict.
+        Returns (all_results, best), where all_results is a list with a dict for
+        every build, sorted best-first, and best is the first of them.
         """
         rows = []
 
@@ -49,8 +47,8 @@ class AviaryOptimizer:
                     continue
                 rows.extend(self._rows_for_split(aviaries, overclockers, treaters))
 
-        results = pd.DataFrame(rows).sort_values("bps", ascending=False, ignore_index=True)
-        return results, results.iloc[0].to_dict()
+        results = sorted(rows, key=lambda row: row["bps"], reverse=True)
+        return results, results[0]
 
     def _rows_for_split(self, aviaries, overclockers, treaters):
         if treaters == 0 or not self.treat_boosts:

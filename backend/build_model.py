@@ -10,8 +10,6 @@ Treaters eat once per hive cycle: each treater feeds one treat to every bee.
 import math
 from dataclasses import dataclass
 
-import pandas as pd
-
 from backend.constants import (
     BEES_PER_AVIARY, BPS_PER_AVIARY, ELECTRODE_DURABILITY, HIVE_CYCLE_SECONDS, MATERIALS_PER_ELECTRODE,
     OVERCLOCKER_BOOST, TICKS_PER_SECOND, TREAT_BOOSTS,
@@ -36,9 +34,11 @@ def electrode_lifetime_seconds(aviaries):
     return (ELECTRODE_DURABILITY / electrode_damage(bees)) / TICKS_PER_SECOND
 
 def material_cost_per_second(overclockers, lifetime, multiblocks=1):
-    """Materials/sec (a Series indexed by material) to keep every overclocker's electrode replaced."""
-    materials_for_all_electrodes = pd.Series(MATERIALS_PER_ELECTRODE) * overclockers
-    return materials_for_all_electrodes / lifetime * multiblocks
+    """{material: amount/sec} to keep every overclocker's electrode replaced."""
+    return {
+        material: amount * overclockers / lifetime * multiblocks
+        for material, amount in MATERIALS_PER_ELECTRODE.items()
+    }
 
 def hive_cycles_per_second(overclockers):
     """Hive cycles per second; overclockers shorten the cycle the same way they raise bps."""
@@ -69,7 +69,7 @@ class BuildConfig:
 
     @property
     def materials_per_second(self):
-        """Materials/sec (a Series) needed to keep every electrode of every multiblock replaced."""
+        """{material: amount/sec} needed to keep every electrode of every multiblock replaced."""
         lifetime = electrode_lifetime_seconds(self.aviaries)
         return material_cost_per_second(self.overclockers, lifetime, self.multiblocks)
 

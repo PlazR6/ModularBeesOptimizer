@@ -43,7 +43,6 @@ async function startPython() {
     setStatus("Loading the calculator engine (first visit takes a few seconds)…");
     await loadPyodideScript();
     const pyodide = await loadPyodide({ indexURL: PYODIDE_URL });
-    await pyodide.loadPackage(["numpy", "pandas"]);
     await copyPythonFilesIntoPyodide(pyodide);
     const api = pyodide.pyimport("backend.ui.api");
     setStatus("");

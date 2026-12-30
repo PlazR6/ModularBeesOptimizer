@@ -18,7 +18,9 @@ breath, ...) are listed with no bee, plus a note when there is a reason (NO_BEE_
 
 import math
 
-from backend.comb_supply import effective_chance, expected_items_per_comb_block, load_comb_outputs
+from backend.comb_supply import (
+    effective_chance, expected_items_per_comb_block, find_comb_output, load_comb_outputs,
+)
 from backend.constants import (
     BEES_PER_AVIARY, COMB_RESOURCE_SOURCES, COMBS_PER_BLOCK, DEFAULT_HONEY_JELLY_ROUTE, HONEY_JELLY,
     HONEY_JELLY_ROUTES, MOB_DROP_RESOURCE_SOURCES, NO_BEE_SOURCE_NOTES, TREAT_INGREDIENT_SOURCES,
@@ -50,10 +52,7 @@ def resource_per_comb_block(source, comb_outputs, stability_upgrades=0):
     if source["centrifuge_output"] is None:
         return COMBS_PER_BLOCK
     comb, output = source["centrifuge_output"]
-    row = comb_outputs[(comb_outputs["bee"] == comb) & (comb_outputs["material"] == output)]
-    if row.empty:
-        raise ValueError(f"{comb} -> {output} not found in comb_outputs.csv")
-    first_stage = float(expected_items_per_comb_block(row.iloc[0], stability_upgrades))
+    first_stage = expected_items_per_comb_block(find_comb_output(comb_outputs, comb, output), stability_upgrades)
     second_stage = source.get("second_stage")
     if second_stage is None:
         return first_stage

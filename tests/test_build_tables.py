@@ -13,7 +13,7 @@ class TestBuildTables(unittest.TestCase):
 
     def test_no_treater_row(self):
         # 8 overclockers, 16 aviaries: 1.6 * 16 * 11; 80 bees -> 67 damage/tick
-        row = build_no_treater_table().loc[(8, 16)]
+        row = next(row for row in build_no_treater_table() if row["overclockers"] == 8)
         self.assertAlmostEqual(row["bps"], 281.6)
         self.assertAlmostEqual(row["lifetime (s)"], round(30000 / 67 / 20, 2))
     # endregion No Treater Table
@@ -24,7 +24,7 @@ class TestBuildTables(unittest.TestCase):
         self.assertEqual(len(build_treater_table()), 275)
 
     def test_8_8_8_row(self):
-        row = build_treater_table().loc[(8, 8, 8)]
+        row = next(row for row in build_treater_table() if row["overclockers"] == row["treaters"] == 8)
         self.assertAlmostEqual(row["bps (none)"], 140.8)
         self.assertAlmostEqual(row["bps (soul treat)"], 4083.2)
         self.assertAlmostEqual(row["electrodes/sec"], 0.06)

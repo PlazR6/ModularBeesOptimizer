@@ -112,7 +112,7 @@ td .error { background: none; padding: 0; margin: 0; }
 
 /* Guide: index at the left edge, text fills the rest of the window; sizes scale with the window. */
 main:has(#guide.active #guide-layout:not([hidden])) { max-width: none; }
-#guide-layout { --guide-font: clamp(1.1rem, 0.7rem + 0.4vw, 1.6rem); display: grid; grid-template-columns: calc(15 * var(--guide-font)) minmax(0, 1fr); gap: 3vw; padding-right: 4vw; align-items: start; }
+#guide-layout { --guide-font: clamp(1.0rem, 0.6rem + 0.3vw, 1.5rem); display: grid; grid-template-columns: calc(15 * var(--guide-font)) minmax(0, 1fr); gap: 3vw; padding-right: calc(15 * var(--guide-font) + 5vw); align-items: start; }
 #guide-layout[hidden] { display: none; }
 #guide-sidebar { font-size: calc(0.9 * var(--guide-font)); position: sticky; top: calc(var(--topbar-height) + 1rem); max-height: calc(100vh - var(--topbar-height) - 2rem); overflow-y: auto; }
 #guide-search { font-size: 1em; margin: 0.9rem 0 0.6rem; }
@@ -160,5 +160,7 @@ main:has(#guide.active #guide-layout:not([hidden])) { max-width: none; }
 @media (max-width: 56rem) {
   #guide-layout { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; padding-right: 0; }
   #guide-sidebar { position: static; max-height: 16rem; }
+  /* Wide tables scroll on their own; the second selector outranks the plain-list table rule above. */
+  #guide-content table, #guide-content table:not(:has(th:not(:empty))) { display: block; width: fit-content; min-width: 0; max-width: 100%; overflow-x: auto; }
 }
 /* endregion Guide */
