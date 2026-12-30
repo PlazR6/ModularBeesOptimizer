@@ -23,26 +23,26 @@ class TestAviaryOptimizer(unittest.TestCase):
 
     def test_results_are_sorted_best_first(self):
         results, _ = AviaryOptimizer(total_blocks=6).calculate()
-        self.assertTrue(results["bps"].is_monotonic_decreasing)
+        bps = [row["bps"] for row in results]
+        self.assertEqual(bps, sorted(bps, reverse=True))
 
     def test_every_build_uses_all_blocks(self):
         results, _ = AviaryOptimizer(total_blocks=6).calculate()
-        totals = results["aviaries"] + results["overclockers"] + results["treaters"]
-        self.assertTrue((totals == 6).all())
+        self.assertTrue(all(row["aviaries"] + row["overclockers"] + row["treaters"] == 6 for row in results))
     # endregion Small Search
 
     # region Limits
     def test_max_treaters_is_respected(self):
         results, _ = AviaryOptimizer(total_blocks=6, max_treaters=0).calculate()
-        self.assertTrue((results["treaters"] == 0).all())
+        self.assertTrue(all(row["treaters"] == 0 for row in results))
 
     def test_max_overclockers_is_respected(self):
         results, _ = AviaryOptimizer(total_blocks=6, max_overclockers=1).calculate()
-        self.assertTrue((results["overclockers"] <= 1).all())
+        self.assertTrue(all(row["overclockers"] <= 1 for row in results))
 
     def test_min_aviaries_is_respected(self):
         results, _ = AviaryOptimizer(total_blocks=6, min_aviaries=4).calculate()
-        self.assertTrue((results["aviaries"] >= 4).all())
+        self.assertTrue(all(row["aviaries"] >= 4 for row in results))
     # endregion Limits
 
 

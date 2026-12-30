@@ -10,10 +10,12 @@ Command line entry point. Run from the project root:
 """
 
 import argparse
+import csv
 
 from backend.build_tables import build_no_treater_table, build_treater_table
 from backend.constants import DATA_DIR, MATERIAL_CSV, TREATER_COMBINATIONS_CSV
 from backend.reports import ask_build, print_all_analyses, print_bee_report, print_material_report
+from backend.text_table import format_table
 from backend.ui.server import serve
 from backend.ui.site_builder import build_site
 
@@ -23,8 +25,11 @@ TREATER_TABLE_MULTIBLOCKS = 1
 
 def save_table(table, path):
     DATA_DIR.mkdir(exist_ok=True)
-    print(table.to_string())
-    table.to_csv(path)
+    print(format_table(table))
+    with open(path, "w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=list(table[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(table)
 
 
 def run_pages():

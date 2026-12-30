@@ -2,8 +2,6 @@
 
 import unittest
 
-import pandas as pd
-
 from backend.build_model import BuildConfig
 from backend.comb_supply import (
     bee_production, bees_needed, effective_chance, expected_items_per_comb_block, list_bees,
@@ -36,7 +34,7 @@ class TestCombSupply(unittest.TestCase):
             effective_chance(0.4, -1)
 
     def test_expected_items_use_average_amount(self):
-        row = pd.Series({"chance": 0.5, "amount_min": 4, "amount_max": 8})
+        row = {"chance": 0.5, "amount_min": 4, "amount_max": 8}
         self.assertAlmostEqual(expected_items_per_comb_block(row), 0.5 * 6 * 4)
     # endregion Chances
 
@@ -75,12 +73,12 @@ class TestCombSupply(unittest.TestCase):
     # region Bee Counts
     def test_bees_needed(self):
         build = BuildConfig(8, 8, 8, "soul treat")
-        needed = pd.Series({material: 1.0 for material in ITEMS_PER_COMB_BLOCK})
-        table = bees_needed(build, needed)
+        needed = {material: 1.0 for material in ITEMS_PER_COMB_BLOCK}
+        rows = {row["material"]: row for row in bees_needed(build, needed)}
         # 1 copper/sec from builds making 1.6 * 4083.2 copper/sec each, 40 bees per build
-        self.assertAlmostEqual(table.loc["copper", "bees"], 40 / (1.6 * 4083.2))
-        self.assertAlmostEqual(table.loc["netherite_scrap", "bees"], 40 / (0.4 * 4083.2))
-        self.assertEqual(table.loc["copper", "bees (rounded)"], 1)
+        self.assertAlmostEqual(rows["copper"]["bees"], 40 / (1.6 * 4083.2))
+        self.assertAlmostEqual(rows["netherite_scrap"]["bees"], 40 / (0.4 * 4083.2))
+        self.assertEqual(rows["copper"]["bees_rounded"], 1)
     # endregion Bee Counts
 
 

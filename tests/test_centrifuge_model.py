@@ -33,12 +33,18 @@ class TestCentrifugeModel(unittest.TestCase):
         self.assertAlmostEqual(stats["wax_per_comb_block"], 18 * 40 / 896)
 
     def test_gearboxes_and_overclockers_guaranteed(self):
-        # batch round(32 * 14.5) = 464; speed 10 * (3 + 13.5) = 165 -> ceil(300 / 165) = 2 ticks
+        # batch round(32 * 14.5) = 464; speed 10 * (3 + 11.25) = 142.5 -> ceil(300 / 142.5) = 3 ticks
         stats = centrifuge_stats(9, 9, probabilistic=False)
         self.assertEqual(stats["blocks_per_batch"], 464)
-        self.assertEqual(stats["ticks_per_batch"], 2)
-        self.assertAlmostEqual(stats["blocks_per_second"], 4640)
+        self.assertEqual(stats["ticks_per_batch"], 3)
+        self.assertAlmostEqual(stats["blocks_per_second"], 464 / 3 * 20)
         self.assertAlmostEqual(stats["wax_per_comb_block"], 9 * 40 / 464)
+
+    def test_best_guaranteed_layout(self):
+        # batch round(32 * 13) = 416; speed 10 * (3 + 12.5) = 155 -> ceil(300 / 155) = 2 ticks
+        stats = centrifuge_stats(8, 10, probabilistic=False)
+        self.assertEqual(stats["ticks_per_batch"], 2)
+        self.assertAlmostEqual(stats["blocks_per_second"], 4160)
 
     def test_no_gearboxes_uses_no_wax(self):
         stats = centrifuge_stats(0, 0, probabilistic=False)
@@ -55,11 +61,11 @@ class TestCentrifugeModel(unittest.TestCase):
         self.assertAlmostEqual(stats["blocks_per_second"], 179.2)
 
     def test_overclockers_probabilistic(self):
-        # speed 3 + 1.5 * 2 = 6 -> 50 ticks; batch round(32 * 2.5) = 80
+        # speed 3 + 1.25 * 2 = 5.5 -> ceil(300 / 5.5) = 55 ticks; batch round(32 * 2.5) = 80
         stats = centrifuge_stats(1, 2, probabilistic=True)
         self.assertEqual(stats["blocks_per_batch"], 80)
-        self.assertEqual(stats["ticks_per_batch"], 50)
-        self.assertAlmostEqual(stats["blocks_per_second"], 32)
+        self.assertEqual(stats["ticks_per_batch"], 55)
+        self.assertAlmostEqual(stats["blocks_per_second"], 80 / 55 * 20)
     # endregion Probabilistic Combs
 
 

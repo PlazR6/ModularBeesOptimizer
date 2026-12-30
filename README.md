@@ -2,8 +2,7 @@ ModularBeesOptimizer is a website I created to solve my own needs, being that I 
 I wanted to create something that was substantially easier than reading terminal output every 15 zeptoseconds. 
 
 
-Yes, the page does load slowly on first startup. That's mainly because the site is downloading two Python modules that I use, `numpy` and `pandas`, so it can run the code in your browser. Technically I could solve this issue by 
-refactoring the code to not use NumPy or Pandas, but that's a fucking nightmare and I don't want to do that so suck it up buttercup.
+The page takes a moment to become usable on first startup, because the site downloads Pyodide (Python for the browser) to run the calculator's code. The code itself only uses Python's standard library.
 
 ---
 

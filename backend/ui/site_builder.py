@@ -21,7 +21,7 @@ STATIC_FILES = ("index.html", "style.css", "app.js")
 BROWSER_API_FILE = ("api_pyodide.js", "api.js")
 
 # Needed only for the command line and the local server, so not shipped to the browser.
-NON_BROWSER_PYTHON = {"main.py", "reports.py", "ui/server.py", "ui/site_builder.py"}
+NON_BROWSER_PYTHON = {"main.py", "reports.py", "text_table.py", "ui/server.py", "ui/site_builder.py"}
 BROWSER_DATA_FILES = ("comb_outputs.csv",)   # from DATA_DIR
 
 
